@@ -376,6 +376,23 @@ export interface CurationMetadataOptions {
   };
 }
 
+export interface UpdateStatus {
+  currentVersion: string;
+  latestVersion: string | null;
+  available: boolean;
+  releaseUrl: string | null;
+  releaseNotes: string | null;
+  publishedAt: string | null;
+  /**
+   * desktop: the Mac / Windows / Linux app (can update itself).
+   * docker-image: the published ghcr.io image. docker-source: Docker built from a git clone.
+   * source: run straight from a git clone with Node.
+   */
+  installType: 'desktop' | 'docker-image' | 'docker-source' | 'source';
+  checkedAt: number;
+  error: string | null;
+}
+
 export type AutoBackupUnit = 'minutes' | 'hours' | 'days';
 
 export interface AutoBackupConfig {
@@ -470,6 +487,14 @@ declare global {
       setDockMode?: (
         mode: 'menubar' | 'dock' | 'both'
       ) => Promise<'menubar' | 'dock' | 'both' | null>;
+      getUpdateCapability?: () => Promise<{
+        canSelfUpdate: boolean;
+        reason: string | null;
+        downloaded: boolean;
+      }>;
+      downloadUpdate?: () => Promise<{ ok: boolean; error?: string }>;
+      installUpdate?: () => Promise<boolean>;
+      onUpdateProgress?: (callback: (percent: number) => void) => () => void;
       getInfo?: () => Promise<{
         platform: string;
         version: string;

@@ -11,6 +11,11 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 
+# "ghcr" for the published image, "source" when built from a git clone.
+# Radiarr uses it to show the right update instructions in Settings.
+ARG RADIARR_BUILD=source
+ENV RADIARR_BUILD=${RADIARR_BUILD}
+
 # Install ffmpeg (includes ffprobe), timezone data, and SMB/NFS mount utilities for NAS shares
 RUN apk add --no-cache ffmpeg tzdata cifs-utils nfs-utils && \
     mkdir -p /config /music/albums /music/singles

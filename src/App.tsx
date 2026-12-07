@@ -20,6 +20,7 @@ import { PlayerBar } from './client/components/PlayerBar.tsx';
 import { SettingsView } from './client/components/SettingsView.tsx';
 import { UserMenu } from './client/components/UserMenu.tsx';
 import { useAuth } from './client/context/AuthContext.tsx';
+import { useUpdateStatus } from './client/hooks/useUpdateStatus.ts';
 import { apiFetch } from './client/utils/apiInterceptor.ts';
 import { useAppearance } from './client/hooks/useAppearance.ts';
 import { useTheme } from './client/hooks/useTheme.ts';
@@ -243,6 +244,9 @@ export default function App() {
   const handleToggleMute = () => {
     setIsMuted((prev) => !prev);
   };
+
+  // Quiet "newer version?" check: only a small badge on the Settings tab.
+  const { showNotice: updateAvailable } = useUpdateStatus(canAccessSettings);
 
   // Settings & Scanner state
   const [overview, setOverview] = useState<ScanResultsOverview | null>(null);
@@ -1842,8 +1846,8 @@ export default function App() {
               {canAccessSettings && (
                 <button
                   onClick={() => setActiveTab('settings')}
-                  title="Settings"
-                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                  title={updateAvailable ? 'Settings (a new version is available)' : 'Settings'}
+                  className={`relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer whitespace-nowrap ${
                     activeTab === 'settings'
                       ? 'bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -1851,6 +1855,12 @@ export default function App() {
                 >
                   <SettingsIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   <span className="hidden sm:inline">Settings</span>
+                  {updateAvailable && (
+                    <span
+                      aria-label="New version available"
+                      className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400"
+                    />
+                  )}
                 </button>
               )}
             </nav>

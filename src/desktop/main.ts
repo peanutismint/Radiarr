@@ -11,10 +11,15 @@ import {
   shell,
   Tray,
 } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { startServer } from '../../server.ts';
+
+// Lets the embedded server report the right version and offer the in-app updater.
+process.env.RADIARR_DESKTOP = '1';
+process.env.RADIARR_VERSION = app.getVersion();
 
 // Ensure single instance across the system
 const gotTheLock = app.requestSingleInstanceLock();
@@ -472,6 +477,67 @@ app.whenReady().then(async () => {
     if (typeof targetUrl === 'string' && targetUrl.startsWith('http')) {
       await shell.openExternal(targetUrl);
     }
+  });
+
+  // --- In-app updates (Settings) -------------------------------------------
+  // Downloads the new version from GitHub Releases, then installs it on restart.
+  // Only installed copies can do this: the Windows portable .exe and Linux .deb
+  // (and development runs) can't replace themselves, so Settings links to the
+  // download page for those instead.
+  const updaterUnavailableReason = (): string | null => {
+    if (!app.isPackaged) return 'Development build';
+    if (process.env.PORTABLE_EXECUTABLE_DIR) return 'The portable version can’t update itself';
+    if (process.platform === 'linux' && !process.env.APPIMAGE) {
+      return 'Only the AppImage version can update itself';
+    }
+    return null;
+  };
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  let updateDownloaded = false;
+  let downloadInFlight: Promise<{ ok: boolean; error?: string }> | null = null;
+
+  ipcMain.handle('radiarr:update-capability', () => {
+    const reason = updaterUnavailableReason();
+    return { canSelfUpdate: reason === null, reason, downloaded: updateDownloaded };
+  });
+
+  ipcMain.handle('radiarr:update-download', () => {
+    if (updaterUnavailableReason()) {
+      return { ok: false, error: updaterUnavailableReason() };
+    }
+    if (updateDownloaded) return { ok: true };
+    if (downloadInFlight) return downloadInFlight;
+    const onProgress = (p: { percent: number }) => {
+      mainWindow?.webContents.send('radiarr:update-progress', Math.round(p.percent));
+    };
+    autoUpdater.on('download-progress', onProgress);
+    downloadInFlight = (async () => {
+      try {
+        const result = await autoUpdater.checkForUpdates();
+        if (!result || !result.isUpdateAvailable) {
+          return { ok: false, error: 'No newer version was found for this computer.' };
+        }
+        await autoUpdater.downloadUpdate();
+        updateDownloaded = true;
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      } finally {
+        autoUpdater.removeListener('download-progress', onProgress);
+        downloadInFlight = null;
+      }
+    })();
+    return downloadInFlight;
+  });
+
+  ipcMain.handle('radiarr:update-install', () => {
+    if (!updateDownloaded) return false;
+    isQuitting = true;
+    saveWindowState();
+    // Close quietly and reopen the new version once it's installed.
+    setImmediate(() => autoUpdater.quitAndInstall(true, true));
+    return true;
   });
 
   // Expose desktop environment details

@@ -60,6 +60,7 @@ import { ChannelBadge } from './ChannelBadge.tsx';
 import { UsersManagementTab } from './UsersManagementTab.tsx';
 import { DiagnosticsTab } from './DiagnosticsTab.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
+import { UpdateCard, VersionLine } from './UpdateNotice.tsx';
 import { apiFetch } from '../utils/apiInterceptor.ts';
 
 type SettingsSubTab = 'sources' | 'appearance' | 'integrations' | 'backup' | 'users' | 'diagnostics';
@@ -646,6 +647,7 @@ export function SettingsView({
           <h1 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Settings
           </h1>
+          <VersionLine />
         </div>
 
         <div
@@ -744,6 +746,8 @@ export function SettingsView({
           </button>
         </div>
       </div>
+
+      <UpdateCard />
 
       {/* SUB-TAB 2: Appearance (Theme, Clock Format, EPG Guide Density, Now Playing Stage, Channel Badges) */}
       {activeSubTab === 'appearance' && (

@@ -1,4 +1,5 @@
 import express from 'express';
+import { getUpdateStatus } from '../services/updateCheck.ts';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
@@ -218,6 +219,12 @@ settingsRouter.get('/settings', (req, res) => {
     return;
   }
   res.json({ settings });
+});
+
+// Is a newer Radiarr release out? (Cached; ?force=1 re-checks GitHub now.)
+settingsRouter.get('/update/status', requireAuth('admin'), async (req, res) => {
+  const status = await getUpdateStatus(req.query.force === '1');
+  res.json(status);
 });
 
 settingsRouter.put('/settings', requireAuth('admin'), (req, res) => {

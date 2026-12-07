@@ -32,18 +32,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Besides the installers, each platform uploads a small latest*.yml file
+          # (plus .blockmap / .zip) that the in-app updater reads from the release.
           - os: windows-latest
             platform: Windows
             build_args: --win nsis portable
-            artifact_pattern: release/*.exe
+            artifact_pattern: |
+              release/*.exe
+              release/*.blockmap
+              release/latest*.yml
           - os: macos-latest
             platform: macOS
-            build_args: --mac dmg --x64 --arm64
-            artifact_pattern: release/*.dmg
+            build_args: --mac dmg zip --x64 --arm64
+            artifact_pattern: |
+              release/*.dmg
+              release/*.zip
+              release/*.blockmap
+              release/latest*.yml
           - os: ubuntu-latest
             platform: Linux
             build_args: --linux AppImage
-            artifact_pattern: release/*.AppImage
+            artifact_pattern: |
+              release/*.AppImage
+              release/latest*.yml
 
     steps:
       - name: Checkout repository
