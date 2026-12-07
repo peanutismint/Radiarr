@@ -46,6 +46,10 @@ import {
   type StationRules,
   type StationWithStats,
 } from '../../shared/types.ts';
+import {
+  buildCurationLibraryScope,
+  partitionForScope,
+} from '../../shared/curationLibraryScope.ts';
 import { ChannelBadge, StationCategoryPill } from './ChannelBadge.tsx';
 import { apiFetch } from '../utils/apiInterceptor.ts';
 import { useAppearance } from '../hooks/useAppearance.ts';
@@ -299,17 +303,28 @@ export function CurationView({
     return found ? found.channelNumber : 1;
   }, [editingId, stations]);
 
+  // Picking source libraries narrows the artist / album / genre lists to what's in them.
+  const libraryScope = useMemo(
+    () => buildCurationLibraryScope(options, editorRules.libraryIds),
+    [options, editorRules.libraryIds]
+  );
+
   const visibleArtists = useMemo(() => {
     const all = options?.artists || [];
     const q = artistSearch.trim().toLowerCase();
     const filtered = q ? all.filter((a) => a.toLowerCase().includes(q)) : all;
-    const selected = filtered.filter((a) => selectedArtistsSet.has(a));
-    const unselected = filtered.filter((a) => !selectedArtistsSet.has(a));
+    const { selected, unselected, outOfScope } = partitionForScope(
+      filtered,
+      (a) => selectedArtistsSet.has(a),
+      (a) => !libraryScope || libraryScope.artists.has(a.toLowerCase())
+    );
     return {
       items: [...selected, ...unselected.slice(0, Math.max(0, 120 - selected.length))],
-      totalMatches: filtered.length,
+      totalMatches: selected.length + unselected.length,
+      outOfScope,
+      scopeTotal: libraryScope ? libraryScope.artists.size : all.length,
     };
-  }, [options?.artists, artistSearch, selectedArtistsSet]);
+  }, [options?.artists, artistSearch, selectedArtistsSet, libraryScope]);
 
   const visibleAlbums = useMemo(() => {
     const all = options?.albums || [];
@@ -321,25 +336,43 @@ export function CurationView({
             alb.artist.toLowerCase().includes(q)
         )
       : all;
-    const selected = filtered.filter((alb) => selectedAlbumsSet.has(alb.title));
-    const unselected = filtered.filter((alb) => !selectedAlbumsSet.has(alb.title));
+    const { selected, unselected, outOfScope } = partitionForScope(
+      filtered,
+      (alb) => selectedAlbumsSet.has(alb.title),
+      (alb) =>
+        !libraryScope ||
+        libraryScope.albumIds.has(alb.id) ||
+        (selectedAlbumsSet.has(alb.title) &&
+          libraryScope.albumTitles.has(alb.title.toLowerCase()))
+    );
     return {
       items: [...selected, ...unselected.slice(0, Math.max(0, 100 - selected.length))],
-      totalMatches: filtered.length,
+      totalMatches: selected.length + unselected.length,
+      outOfScope,
+      scopeTotal: libraryScope ? libraryScope.albumIds.size : all.length,
     };
-  }, [options?.albums, albumSearch, selectedAlbumsSet]);
+  }, [options?.albums, albumSearch, selectedAlbumsSet, libraryScope]);
 
   const visibleGenres = useMemo(() => {
     const all = options?.genres || [];
     const q = genreSearch.trim().toLowerCase();
     const filtered = q ? all.filter((g) => g.toLowerCase().includes(q)) : all;
-    const selected = filtered.filter((g) => selectedGenresSet.has(g));
-    const unselected = filtered.filter((g) => !selectedGenresSet.has(g));
+    const { selected, unselected, outOfScope } = partitionForScope(
+      filtered,
+      (g) => selectedGenresSet.has(g),
+      (g) => !libraryScope || libraryScope.genres.has(g.toLowerCase())
+    );
     return {
       items: [...selected, ...unselected.slice(0, Math.max(0, 100 - selected.length))],
-      totalMatches: filtered.length,
+      totalMatches: selected.length + unselected.length,
+      outOfScope,
+      scopeTotal: libraryScope ? libraryScope.genres.size : all.length,
     };
-  }, [options?.genres, genreSearch, selectedGenresSet]);
+  }, [options?.genres, genreSearch, selectedGenresSet, libraryScope]);
+
+  const OUT_OF_SCOPE_HINT = 'Not in the selected source libraries, so it adds no tracks. Click to remove.';
+  const outOfScopeClass =
+    'bg-amber-100 dark:bg-amber-500/15 border border-amber-400 dark:border-amber-500/60 text-amber-800 dark:text-amber-300 font-medium';
 
   const filteredSuggestions = useMemo(() => {
     const artists = suggestions.filter((s) => s.category === 'artist');
@@ -2148,7 +2181,7 @@ export function CurationView({
                   Artists{' '}
                   <span className="text-zinc-400 font-normal">
                     ({(editorRules.artists || []).length} selected of{' '}
-                    {options?.artists.length || 0})
+                    {visibleArtists.scopeTotal})
                   </span>
                 </label>
                 <div className="relative w-48">
@@ -2175,18 +2208,25 @@ export function CurationView({
               <div className="max-h-32 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
                 {visibleArtists.items.map((artist) => {
                   const selected = selectedArtistsSet.has(artist);
+                  const flagged = visibleArtists.outOfScope.has(artist);
                   return (
                     <button
                       key={artist}
                       type="button"
                       onClick={() => toggleRuleArrayItem('artists', artist)}
+                      title={flagged ? OUT_OF_SCOPE_HINT : undefined}
                       className={`px-2.5 py-1 rounded-lg text-xs transition cursor-pointer ${
-                        selected
+                        flagged
+                          ? outOfScopeClass
+                          : selected
                           ? 'bg-indigo-600 text-white font-medium'
                           : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-indigo-400'
                       }`}
                     >
                       {artist}
+                      {flagged && (
+                        <span className="ml-1 opacity-80">· not in selected libraries</span>
+                      )}
                     </button>
                   );
                 })}
@@ -2205,7 +2245,7 @@ export function CurationView({
                   Albums{' '}
                   <span className="text-zinc-400 font-normal">
                     ({(editorRules.albums || []).length} selected of{' '}
-                    {options?.albums.length || 0})
+                    {visibleAlbums.scopeTotal})
                   </span>
                 </label>
                 <div className="relative w-48">
@@ -2232,19 +2272,26 @@ export function CurationView({
               <div className="max-h-32 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
                 {visibleAlbums.items.map((alb) => {
                   const selected = selectedAlbumsSet.has(alb.title);
+                  const flagged = visibleAlbums.outOfScope.has(alb);
                   return (
                     <button
                       key={alb.id}
                       type="button"
                       onClick={() => toggleRuleArrayItem('albums', alb.title)}
+                      title={flagged ? OUT_OF_SCOPE_HINT : undefined}
                       className={`px-2.5 py-1 rounded-lg text-xs transition cursor-pointer ${
-                        selected
+                        flagged
+                          ? outOfScopeClass
+                          : selected
                           ? 'bg-indigo-600 text-white font-medium'
                           : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-indigo-400'
                       }`}
                     >
                       {alb.title}{' '}
                       <span className="opacity-70">({alb.artist})</span>
+                      {flagged && (
+                        <span className="ml-1 opacity-80">· not in selected libraries</span>
+                      )}
                     </button>
                   );
                 })}
@@ -2290,18 +2337,25 @@ export function CurationView({
                 <div className="max-h-28 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
                   {visibleGenres.items.map((genre) => {
                     const selected = selectedGenresSet.has(genre);
+                    const flagged = visibleGenres.outOfScope.has(genre);
                     return (
                       <button
                         key={genre}
                         type="button"
                         onClick={() => toggleRuleArrayItem('genres', genre)}
+                        title={flagged ? OUT_OF_SCOPE_HINT : undefined}
                         className={`px-2.5 py-1 rounded-lg text-xs transition cursor-pointer ${
-                          selected
+                          flagged
+                            ? outOfScopeClass
+                            : selected
                             ? 'bg-indigo-600 text-white font-medium'
                             : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-indigo-400'
                         }`}
                       >
                         {genre}
+                        {flagged && (
+                          <span className="ml-1 opacity-80">· not in selected libraries</span>
+                        )}
                       </button>
                     );
                   })}

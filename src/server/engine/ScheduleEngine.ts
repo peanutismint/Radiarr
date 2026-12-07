@@ -895,13 +895,32 @@ class ScheduleEngine {
     let yearMin: number | null = null;
     let yearMax: number | null = null;
 
+    // Which libraries each artist / album / genre appears in, stored as indexes
+    // into `libraries` so the curation dialog can narrow its lists per library.
+    const libraryIndexById = new Map<string, number>();
+    libraries.forEach((lib, idx) => libraryIndexById.set(lib.id, idx));
+    const artistLibs = new Map<string, Set<number>>();
+    const albumLibs = new Map<string, Set<number>>();
+    const genreLibs = new Map<string, Set<number>>();
+    const addLib = (map: Map<string, Set<number>>, key: string, libIdx: number | undefined) => {
+      if (libIdx === undefined) return;
+      let set = map.get(key);
+      if (!set) {
+        set = new Set<number>();
+        map.set(key, set);
+      }
+      set.add(libIdx);
+    };
+
     for (const t of allTracks) {
+      const libIdx = libraryIndexById.get(t.libraryId);
       const trimmedArtist = t.artist.trim();
       if (trimmedArtist) {
         const lowerA = trimmedArtist.toLowerCase();
         if (!artistByLower.has(lowerA)) {
           artistByLower.set(lowerA, trimmedArtist);
         }
+        addLib(artistLibs, lowerA, libIdx);
       }
 
       if (!albumById.has(t.albumId)) {
@@ -911,6 +930,7 @@ class ScheduleEngine {
           artist: t.albumArtist || t.artist,
         });
       }
+      addLib(albumLibs, t.albumId, libIdx);
 
       if (t.genre) {
         const canonicalDisplays = extractCanonicalGenreDisplays(
@@ -922,6 +942,7 @@ class ScheduleEngine {
           if (!genreByKey.has(lowerG)) {
             genreByKey.set(lowerG, disp);
           }
+          addLib(genreLibs, lowerG, libIdx);
         }
       }
 
@@ -962,6 +983,9 @@ class ScheduleEngine {
       a.localeCompare(b, undefined, { sensitivity: 'base' })
     );
 
+    const toList = (set: Set<number> | undefined) =>
+      set ? [...set].sort((a, b) => a - b) : [];
+
     this.cachedCurationOptions = {
       libraries,
       artists,
@@ -969,6 +993,11 @@ class ScheduleEngine {
       genres,
       yearMin,
       yearMax,
+      libraryMembership: {
+        artists: artists.map((a) => toList(artistLibs.get(a.toLowerCase()))),
+        albums: albums.map((alb) => toList(albumLibs.get(alb.id))),
+        genres: genres.map((g) => toList(genreLibs.get(g.toLowerCase()))),
+      },
     };
 
     return this.cachedCurationOptions;

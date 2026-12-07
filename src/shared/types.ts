@@ -365,6 +365,15 @@ export interface CurationMetadataOptions {
   genres: string[];
   yearMin: number | null;
   yearMax: number | null;
+  /**
+   * For each entry in artists / albums / genres (same order), the indexes into
+   * `libraries` it appears in. Optional so older servers still work.
+   */
+  libraryMembership?: {
+    artists: number[][];
+    albums: number[][];
+    genres: number[][];
+  };
 }
 
 export type AutoBackupUnit = 'minutes' | 'hours' | 'days';
