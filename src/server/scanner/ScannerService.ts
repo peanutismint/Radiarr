@@ -7,6 +7,7 @@ import {
   LibraryInfo,
   ScanProgress,
   ScanResultsOverview,
+  LibrarySourceType,
   ScanRunSummary,
   TagProblemTrack,
   UnreadableFileReport,
@@ -19,6 +20,11 @@ import {
   fetchPlexLibraryCatalog,
   ScannedPlexTrackItem,
 } from '../sources/PlexService.ts';
+import {
+  fetchJellyfinLibraryCatalog,
+  jellyfinLibraryIdFromPath,
+  jellyfinLibraryPath,
+} from '../sources/JellyfinService.ts';
 import { invalidateTrackCatalogCache } from '../engine/RuleMatcher.ts';
 import { scheduleEngine } from '../engine/ScheduleEngine.ts';
 import { ensureAlbumCoverArt, ensureArtistGenericArt } from './CoverArtCache.ts';
@@ -174,6 +180,31 @@ class ScannerService {
     return libs.find((l) => l.id === id)!;
   }
 
+  /** Add (or re-enable) a Jellyfin or Emby music library. `serverLabel` is "Jellyfin" or "Emby". */
+  public addJellyfinLibrary(
+    libraryId: string,
+    title: string,
+    serverId = 'server',
+    serverLabel = 'Jellyfin'
+  ): LibraryInfo {
+    const libPath = jellyfinLibraryPath(serverId, libraryId.trim());
+    const id = `jellyfin-${hashId(libPath).slice(0, 10)}`;
+    const libName = `${title.trim() || 'Music'} (${serverLabel})`;
+
+    db.prepare(`
+      INSERT INTO libraries (id, name, source_type, path, enabled)
+      VALUES (?, ?, 'jellyfin', ?, 1)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        path = excluded.path,
+        enabled = 1
+    `).run(id, libName, libPath);
+
+    this.invalidateCaches();
+    const libs = this.getLibraries();
+    return libs.find((l) => l.id === id)!;
+  }
+
   public removeLibrary(libraryId: string): boolean {
     const res = db.prepare(`DELETE FROM libraries WHERE id = ?`).run(libraryId);
     db.exec(`
@@ -205,7 +236,7 @@ class ScannerService {
       .all() as Array<{
       id: string;
       name: string;
-      source_type: 'local' | 'plex';
+      source_type: LibrarySourceType;
       path: string;
       enabled: number;
       last_scanned_at: number | null;
@@ -227,6 +258,7 @@ class ScannerService {
       removable:
         !AUTO_DISCOVER_LIBRARIES ||
         r.source_type === 'plex' ||
+        r.source_type === 'jellyfin' ||
         r.id.startsWith('custom-'),
     }));
   }
@@ -332,11 +364,14 @@ class ScannerService {
 
       for (const lib of enabledLibs) {
         this.throwIfCancelled();
-        if (lib.sourceType === 'plex') {
+        if (lib.sourceType === 'plex' || lib.sourceType === 'jellyfin') {
           this.progress.currentLibrary = lib.name;
           const sectionKey = lib.path.split('/').pop() || '';
           try {
-            const plexResult = await fetchPlexLibraryCatalog(sectionKey);
+            const plexResult =
+              lib.sourceType === 'jellyfin'
+                ? await fetchJellyfinLibraryCatalog(jellyfinLibraryIdFromPath(lib.path))
+                : await fetchPlexLibraryCatalog(sectionKey);
             plexCatalogByLib.set(lib.id, plexResult.tracks);
             totalFiles += plexResult.tracks.length;
             for (const [ext, count] of Object.entries(plexResult.skippedByExt)) {
@@ -349,7 +384,9 @@ class ScannerService {
               reason:
                 err instanceof Error
                   ? err.message
-                  : 'Failed to reach Plex library section',
+                  : lib.sourceType === 'jellyfin'
+                    ? 'Failed to reach the Jellyfin/Emby library'
+                    : 'Failed to reach Plex library section',
             });
           }
         } else {
@@ -424,7 +461,7 @@ class ScannerService {
         this.throwIfCancelled();
         this.progress.currentLibrary = lib.name;
 
-        if (lib.sourceType === 'plex') {
+        if (lib.sourceType === 'plex' || lib.sourceType === 'jellyfin') {
           const plexTracks = plexCatalogByLib.get(lib.id);
           if (!plexTracks) continue;
 
@@ -475,7 +512,7 @@ class ScannerService {
                   item.mood,
                   item.energyLevel,
                   item.isReissueOrComp ? 1 : 0,
-                  null, // gain_db
+                  item.gainDb ?? null, // gain_db (Jellyfin's loudness analysis; Plex's is fetched at play time)
                   item.durationMs,
                   item.tagsIncomplete ? 1 : 0,
                   JSON.stringify(item.missingFields)

@@ -101,6 +101,7 @@ export function getServerSettings(): ServerSettings {
           : DEFAULT_SETTINGS.defaultSmartUpdate,
       nasConfig,
       plexConfig: parsed.plexConfig,
+      jellyfinConfig: parsed.jellyfinConfig,
       forceTranscodeFlac: Boolean(parsed.forceTranscodeFlac),
       autoSkipUnplayable: parsed.autoSkipUnplayable !== false,
     };
@@ -182,6 +183,8 @@ export function saveServerSettings(patch: Partial<ServerSettings>): ServerSettin
         : current.defaultSmartUpdate ?? true,
     nasConfig: nextNas,
     plexConfig: nextPlex,
+    jellyfinConfig:
+      patch.jellyfinConfig !== undefined ? patch.jellyfinConfig : current.jellyfinConfig,
     forceTranscodeFlac:
       typeof patch.forceTranscodeFlac === 'boolean'
         ? patch.forceTranscodeFlac

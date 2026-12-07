@@ -52,6 +52,8 @@ export interface ScannedPlexTrackItem {
   durationMs: number;
   tagsIncomplete: boolean;
   missingFields: string[];
+  /** Loudness correction in dB, when the source provides it at import (Jellyfin). */
+  gainDb?: number | null;
 }
 
 function hashId(input: string): string {

@@ -1,7 +1,7 @@
 export interface DiscoveredLibrary {
   id: string;
   name: string;
-  sourceType: 'local' | 'plex';
+  sourceType: 'local' | 'plex' | 'jellyfin';
   path: string;
 }
 

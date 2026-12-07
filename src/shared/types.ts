@@ -79,6 +79,28 @@ export interface PlexConfig {
   serverAccessToken?: string;
 }
 
+/** Which kind of Jellyfin-family server: the two share most of their API. */
+export type JellyfinProduct = 'jellyfin' | 'emby';
+
+export interface JellyfinConfig {
+  /** A stable id for this app install, sent to the server with every request. */
+  deviceId: string;
+  product?: JellyfinProduct;
+  serverUri?: string;
+  serverId?: string;
+  serverName?: string;
+  serverVersion?: string;
+  userId?: string;
+  username?: string;
+  accessToken?: string;
+}
+
+export interface JellyfinRemoteLibrary {
+  id: string;
+  title: string;
+  connectedLibraryId: string | null;
+}
+
 export interface ServerSettings {
   rescanIntervalMinutes: RescanIntervalMinutes;
   defaultLibraryIds: string[]; // empty array = all enabled libraries
@@ -86,6 +108,7 @@ export interface ServerSettings {
   defaultSmartUpdate?: boolean; // default true: stations auto-add new matching library tracks
   nasConfig?: NasConfig;
   plexConfig?: PlexConfig;
+  jellyfinConfig?: JellyfinConfig;
   forceTranscodeFlac?: boolean; // When true, transcode FLAC/ALAC to 320k MP3 for Safari/iOS and mobile compatibility
   autoSkipUnplayable?: boolean; // When true (default), automatically skip forward after a track error
 }
@@ -232,10 +255,12 @@ export interface EpgResponse {
   stations: EpgStationSchedule[];
 }
 
+export type LibrarySourceType = 'local' | 'plex' | 'jellyfin';
+
 export interface LibraryInfo {
   id: string;
   name: string;
-  sourceType: 'local' | 'plex';
+  sourceType: LibrarySourceType;
   path: string;
   enabled: boolean;
   lastScannedAt: number | null;
