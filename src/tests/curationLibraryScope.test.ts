@@ -63,9 +63,22 @@ test('selected items outside the scope stay visible and are flagged', () => {
     (a) => selected.has(a),
     (a) => scope.artists.has(a.toLowerCase())
   );
-  assert.deepEqual(result.selected, ['Oasis']);
-  assert.deepEqual(result.unselected, ['Bing Crosby', 'Mariah Carey']);
+  assert.deepEqual(result.pinned, ['Oasis']);
+  assert.deepEqual(result.others, ['Bing Crosby', 'Mariah Carey']);
   assert.ok(result.outOfScope.has('Oasis'));
+});
+
+test('ticking an item keeps it in place until the list is refreshed', () => {
+  const pinnedAtOpen = new Set<string>(); // nothing ticked when the editor opened
+  const selected = new Set(['Mariah Carey']); // ticked just now
+  const result = partitionForScope(
+    options.artists,
+    (a) => selected.has(a),
+    () => true,
+    (a) => pinnedAtOpen.has(a)
+  );
+  assert.deepEqual(result.pinned, []);
+  assert.deepEqual(result.others, ['Bing Crosby', 'Oasis', 'Mariah Carey']);
 });
 
 test('stale library ids do not hide everything', () => {

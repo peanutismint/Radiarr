@@ -51,6 +51,7 @@ import {
   partitionForScope,
 } from '../../shared/curationLibraryScope.ts';
 import { ChannelBadge, StationCategoryPill } from './ChannelBadge.tsx';
+import { ResizableBox } from './ResizableBox.tsx';
 import { apiFetch } from '../utils/apiInterceptor.ts';
 import { useAppearance } from '../hooks/useAppearance.ts';
 
@@ -309,22 +310,44 @@ export function CurationView({
     [options, editorRules.libraryIds]
   );
 
+  // Ticked items are listed first, but that order is only refreshed when the editor opens,
+  // the search text changes or the libraries change. Ticking or unticking something leaves
+  // the list where it is, instead of moving the item to the top and losing your place.
+  const latestRulesRef = useRef(editorRules);
+  latestRulesRef.current = editorRules;
+  const pinnedArtists = useMemo(
+    () => new Set(latestRulesRef.current.artists || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editingId, artistSearch, libraryScope]
+  );
+  const pinnedAlbums = useMemo(
+    () => new Set(latestRulesRef.current.albums || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editingId, albumSearch, libraryScope]
+  );
+  const pinnedGenres = useMemo(
+    () => new Set(latestRulesRef.current.genres || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editingId, genreSearch, libraryScope]
+  );
+
   const visibleArtists = useMemo(() => {
     const all = options?.artists || [];
     const q = artistSearch.trim().toLowerCase();
     const filtered = q ? all.filter((a) => a.toLowerCase().includes(q)) : all;
-    const { selected, unselected, outOfScope } = partitionForScope(
+    const { pinned, others, outOfScope } = partitionForScope(
       filtered,
       (a) => selectedArtistsSet.has(a),
-      (a) => !libraryScope || libraryScope.artists.has(a.toLowerCase())
+      (a) => !libraryScope || libraryScope.artists.has(a.toLowerCase()),
+      (a) => pinnedArtists.has(a)
     );
     return {
-      items: [...selected, ...unselected.slice(0, Math.max(0, 120 - selected.length))],
-      totalMatches: selected.length + unselected.length,
+      items: [...pinned, ...others.slice(0, Math.max(0, 120 - pinned.length))],
+      totalMatches: pinned.length + others.length,
       outOfScope,
       scopeTotal: libraryScope ? libraryScope.artists.size : all.length,
     };
-  }, [options?.artists, artistSearch, selectedArtistsSet, libraryScope]);
+  }, [options?.artists, artistSearch, selectedArtistsSet, libraryScope, pinnedArtists]);
 
   const visibleAlbums = useMemo(() => {
     const all = options?.albums || [];
@@ -336,39 +359,41 @@ export function CurationView({
             alb.artist.toLowerCase().includes(q)
         )
       : all;
-    const { selected, unselected, outOfScope } = partitionForScope(
+    const { pinned, others, outOfScope } = partitionForScope(
       filtered,
       (alb) => selectedAlbumsSet.has(alb.title),
       (alb) =>
         !libraryScope ||
         libraryScope.albumIds.has(alb.id) ||
         (selectedAlbumsSet.has(alb.title) &&
-          libraryScope.albumTitles.has(alb.title.toLowerCase()))
+          libraryScope.albumTitles.has(alb.title.toLowerCase())),
+      (alb) => pinnedAlbums.has(alb.title)
     );
     return {
-      items: [...selected, ...unselected.slice(0, Math.max(0, 100 - selected.length))],
-      totalMatches: selected.length + unselected.length,
+      items: [...pinned, ...others.slice(0, Math.max(0, 100 - pinned.length))],
+      totalMatches: pinned.length + others.length,
       outOfScope,
       scopeTotal: libraryScope ? libraryScope.albumIds.size : all.length,
     };
-  }, [options?.albums, albumSearch, selectedAlbumsSet, libraryScope]);
+  }, [options?.albums, albumSearch, selectedAlbumsSet, libraryScope, pinnedAlbums]);
 
   const visibleGenres = useMemo(() => {
     const all = options?.genres || [];
     const q = genreSearch.trim().toLowerCase();
     const filtered = q ? all.filter((g) => g.toLowerCase().includes(q)) : all;
-    const { selected, unselected, outOfScope } = partitionForScope(
+    const { pinned, others, outOfScope } = partitionForScope(
       filtered,
       (g) => selectedGenresSet.has(g),
-      (g) => !libraryScope || libraryScope.genres.has(g.toLowerCase())
+      (g) => !libraryScope || libraryScope.genres.has(g.toLowerCase()),
+      (g) => pinnedGenres.has(g)
     );
     return {
-      items: [...selected, ...unselected.slice(0, Math.max(0, 100 - selected.length))],
-      totalMatches: selected.length + unselected.length,
+      items: [...pinned, ...others.slice(0, Math.max(0, 100 - pinned.length))],
+      totalMatches: pinned.length + others.length,
       outOfScope,
       scopeTotal: libraryScope ? libraryScope.genres.size : all.length,
     };
-  }, [options?.genres, genreSearch, selectedGenresSet, libraryScope]);
+  }, [options?.genres, genreSearch, selectedGenresSet, libraryScope, pinnedGenres]);
 
   const OUT_OF_SCOPE_HINT = 'Not in the selected source libraries, so it adds no tracks. Click to remove.';
   const outOfScopeClass =
@@ -2205,7 +2230,7 @@ export function CurationView({
                   )}
                 </div>
               </div>
-              <div className="max-h-32 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
+              <ResizableBox storageKey="curation-artists" defaultMaxHeight={128} className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap content-start gap-1.5">
                 {visibleArtists.items.map((artist) => {
                   const selected = selectedArtistsSet.has(artist);
                   const flagged = visibleArtists.outOfScope.has(artist);
@@ -2235,7 +2260,7 @@ export function CurationView({
                     +{visibleArtists.totalMatches - visibleArtists.items.length} more (use search box above)
                   </span>
                 )}
-              </div>
+              </ResizableBox>
             </div>
 
             {/* Albums Filter */}
@@ -2269,7 +2294,7 @@ export function CurationView({
                   )}
                 </div>
               </div>
-              <div className="max-h-32 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
+              <ResizableBox storageKey="curation-albums" defaultMaxHeight={128} className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap content-start gap-1.5">
                 {visibleAlbums.items.map((alb) => {
                   const selected = selectedAlbumsSet.has(alb.title);
                   const flagged = visibleAlbums.outOfScope.has(alb);
@@ -2300,7 +2325,7 @@ export function CurationView({
                     +{visibleAlbums.totalMatches - visibleAlbums.items.length} more (use search box above)
                   </span>
                 )}
-              </div>
+              </ResizableBox>
             </div>
 
             {/* Genres & Era (Year Range) */}
@@ -2334,7 +2359,7 @@ export function CurationView({
                     )}
                   </div>
                 </div>
-                <div className="max-h-28 overflow-y-auto p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap gap-1.5">
+                <ResizableBox storageKey="curation-genres" defaultMaxHeight={112} className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 flex flex-wrap content-start gap-1.5">
                   {visibleGenres.items.map((genre) => {
                     const selected = selectedGenresSet.has(genre);
                     const flagged = visibleGenres.outOfScope.has(genre);
@@ -2364,7 +2389,7 @@ export function CurationView({
                       +{visibleGenres.totalMatches - visibleGenres.items.length} more
                     </span>
                   )}
-                </div>
+                </ResizableBox>
               </div>
 
               <div className="space-y-1.5">

@@ -54,26 +54,28 @@ export function buildCurationLibraryScope(
 }
 
 /**
- * Splits a (search-filtered) list into what to show:
- * selected items always stay visible at the top, flagged if outside the scope;
- * unselected items are only shown if inside the scope.
+ * Splits a (search-filtered) list into what to show, in two groups:
+ * - pinned: listed first (normally the items that were ticked when the list was last
+ *   refreshed, so ticking something doesn't make the list jump);
+ * - others: the rest, in their usual order.
+ * Items outside the scope are hidden unless ticked; ticked ones outside it are flagged.
  */
 export function partitionForScope<T>(
   filtered: T[],
   isSelected: (item: T) => boolean,
-  isInScope: (item: T) => boolean
-): { selected: T[]; unselected: T[]; outOfScope: Set<T> } {
-  const selected: T[] = [];
-  const unselected: T[] = [];
+  isInScope: (item: T) => boolean,
+  isPinned: (item: T) => boolean = isSelected
+): { pinned: T[]; others: T[]; outOfScope: Set<T> } {
+  const pinned: T[] = [];
+  const others: T[] = [];
   const outOfScope = new Set<T>();
   for (const item of filtered) {
     const inScope = isInScope(item);
-    if (isSelected(item)) {
-      selected.push(item);
-      if (!inScope) outOfScope.add(item);
-    } else if (inScope) {
-      unselected.push(item);
-    }
+    const selected = isSelected(item);
+    if (!inScope && !selected) continue;
+    if (selected && !inScope) outOfScope.add(item);
+    if (isPinned(item)) pinned.push(item);
+    else others.push(item);
   }
-  return { selected, unselected, outOfScope };
+  return { pinned, others, outOfScope };
 }
