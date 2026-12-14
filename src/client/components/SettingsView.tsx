@@ -981,7 +981,7 @@ export function SettingsView({
                   Show Category &amp; Rule Summary in Channel Column
                 </div>
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Displays station category badge and active dayparting indicator under each station name in the Guide.
+                  Displays the station category badge and a short rule summary under each station name in the Guide.
                 </div>
               </div>
               <input

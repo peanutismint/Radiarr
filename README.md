@@ -50,8 +50,6 @@ Radiarr is like [Tunarr](https://github.com/chrisbenincasa/tunarr), but for musi
 - **Album Shuffle** shuffles whole albums but plays each one start to finish.
 - **Straight** plays a discography in release order.
 
-**🕰️ Dayparting.** One station can change its rules through the day, for example acoustic at 6 AM, upbeat at noon, ambient after 10 PM.
-
 **🎚️ Gapless playback and crossfades.** Albums play without gaps between tracks. Shuffle stations can crossfade (2, 3, 5, or 8 seconds) like real radio.
 
 **🏎️ Steering wheel controls.** Over Bluetooth, your car's Next and Previous buttons switch stations like radio presets. Prefer them to skip tracks? Tap versus hold behaviour is configurable in Settings.
@@ -147,7 +145,7 @@ Radiarr uses [FFmpeg](https://ffmpeg.org) to play formats that browsers cannot h
 3. **Add stations.** Open **Curation**. Radiarr suggests starter stations based on what it found, and **New Station** lets you build your own.
 4. **Listen.** Open the **Guide** and click any station.
 
-The full walkthrough, including dayparting recipes and keyboard shortcuts, is in the [**Application Guide**](docs/APP_GUIDE.md).
+The full walkthrough, including keyboard shortcuts, is in the [**Application Guide**](docs/APP_GUIDE.md).
 
 ## Listening on your phone and in the car
 
@@ -173,7 +171,7 @@ Everything works with the defaults. These environment variables are optional.
 | Variable | Default | What it does |
 | :--- | :--- | :--- |
 | `PORT` | `8484` | Port for the web interface |
-| `TZ` | `UTC` | Timezone for the guide and for dayparting. Set this to your own, for example `America/Los_Angeles` |
+| `TZ` | `UTC` | Timezone for the guide. Set this to your own, for example `America/Los_Angeles` |
 | `CONFIG_DIR` | `/config` in Docker | Where the database, artwork cache, and backups are kept |
 | `MUSIC_DIR` | `/music` in Docker | Folder scanned for local music |
 | `TRANSCODE_BITRATE_KBPS` | `192` | MP3 quality used when a format has to be converted |

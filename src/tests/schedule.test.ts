@@ -347,47 +347,6 @@ describe('Radiarr Phase 2 Deterministic Schedule Engine', () => {
     assert.equal(state.next.startMs, state.current.endMs);
   });
 
-  it('8. Radio Dayparting (8 PM – 6 AM) prefers quieter/slower tracks overnight while keeping slots contiguous', () => {
-    const daypartStation = makeBaseStation({
-      id: 'st-daypart',
-      playMode: 'shuffle',
-      daypartsEnabled: true,
-    });
-
-    const mixedTracks: TrackRecord[] = Array.from({ length: 10 }, (_, idx) => ({
-      ...MOCK_TRACKS[idx % MOCK_TRACKS.length],
-      id: `dp-${idx}`,
-      title:
-        idx < 5
-          ? `Track ${idx + 1} (Acoustic Nocturne)`
-          : `Track ${idx + 1} (Club Mix)`,
-      bpm: idx < 5 ? 78 : 134,
-      energyLevel: (idx < 5 ? 1 : 3) as 1 | 3,
-    }));
-
-    // 10:30 PM local time (within 8 PM - 6 AM overnight chill window)
-    const nightDate = new Date(2026, 4, 10, 22, 30, 0, 0);
-    const nightState = resolveStationAtTime(
-      daypartStation,
-      mixedTracks,
-      nightDate.getTime()
-    );
-    assert.ok(nightState);
-    assert.equal(nightState.current.daypartId, 'night');
-    assert.equal(nightState.current.track.energyLevel, 1);
-
-    // 1:15 PM local time (within 6 AM - 8 PM daytime window)
-    const dayDate = new Date(2026, 4, 10, 13, 15, 0, 0);
-    const dayState = resolveStationAtTime(
-      daypartStation,
-      mixedTracks,
-      dayDate.getTime()
-    );
-    assert.ok(dayState);
-    assert.equal(dayState.current.daypartId, 'day');
-    assert.equal(dayState.current.track.energyLevel, 3);
-  });
-
   it('9. Era & Genre filter excludes modern remaster year drift and normalizes genre variants', () => {
     const remastered1970sTrack: TrackRecord = {
       ...MOCK_TRACKS[0],

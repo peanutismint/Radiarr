@@ -12,7 +12,6 @@ import {
   GripVertical,
   Image as ImageIcon,
   MinusSquare,
-  Moon,
   Palette,
   Plus,
   Power,
@@ -210,7 +209,6 @@ export function CurationView({
   const [editorCrossfadeSeconds, setEditorCrossfadeSeconds] =
     useState<CrossfadeDurationSeconds>(5);
   const [crossfadeTouched, setCrossfadeTouched] = useState<boolean>(false);
-  const [editorDaypartsEnabled, setEditorDaypartsEnabled] = useState<boolean>(false);
 
   // Custom Thumbnail & Color Formula State
   const [editorThumbnailUrl, setEditorThumbnailUrl] = useState<string>('');
@@ -513,7 +511,6 @@ export function CurationView({
     setEditorCrossfadeEnabled(inferDefaultCrossfade(defaultMode, initialRules));
     setEditorCrossfadeSeconds(5);
     setCrossfadeTouched(false);
-    setEditorDaypartsEnabled(false);
     setEditorThumbnailUrl('');
     setEditorCustomColor(false);
     setEditorTileColor(autoColor);
@@ -547,7 +544,6 @@ export function CurationView({
           : 5) as CrossfadeDurationSeconds
       );
       setCrossfadeTouched(true);
-      setEditorDaypartsEnabled(Boolean(station.daypartsEnabled));
       thumbnailTouchedRef.current = true;
       setEditorThumbnailUrl(station.thumbnailUrl || '');
       setEditorCustomColor(Boolean(station.customColor));
@@ -651,7 +647,6 @@ export function CurationView({
         smartUpdate: editorSmartUpdate,
         crossfadeEnabled: editorCrossfadeEnabled,
         crossfadeSeconds: editorCrossfadeSeconds,
-        daypartsEnabled: editorDaypartsEnabled,
         tileColor: effectiveEditorTileColor,
         customColor: editorCustomColor,
         thumbnailUrl: trimmedThumb,
@@ -1689,18 +1684,6 @@ export function CurationView({
                               ? `Crossfade ${st.crossfadeSeconds}s`
                               : 'No Crossfade'}
                           </span>
-                          {st.daypartsEnabled && (
-                            <>
-                              <span>&middot;</span>
-                              <span
-                                className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium"
-                                title="Radio Dayparting On: Prefers quieter/slower songs from 8:00 PM – 6:00 AM"
-                              >
-                                <Moon className="w-3 h-3" />
-                                <span>8 PM–6 AM Chill</span>
-                              </span>
-                            </>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -2440,7 +2423,7 @@ export function CurationView({
               </div>
             </div>
 
-            {/* Bundled Crossfade & Dayparting Section */}
+            {/* Crossfade Section */}
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
               <button
                 type="button"
@@ -2448,22 +2431,11 @@ export function CurationView({
                 className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950/50 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>Crossfade &amp; Radio Dayparting</span>
+                  <span>Crossfade</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
                     {editorCrossfadeEnabled
                       ? `Crossfade ${editorCrossfadeSeconds}s`
                       : 'Crossfade Off'}
-                  </span>
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded-md font-semibold ${
-                      editorDaypartsEnabled
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {editorDaypartsEnabled
-                      ? 'Dayparting On (8 PM–6 AM)'
-                      : 'Dayparting Off'}
                   </span>
                 </div>
                 {advancedOpen ? (
@@ -2536,64 +2508,6 @@ export function CurationView({
                         })}
                       </div>
                     </div>
-                  </div>
-
-                  {/* Radio Dayparting (8 PM – 6 AM Chill Mode) */}
-                  <div className="pt-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                          <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <span>Radio Dayparting (8:00 PM – 6:00 AM Chill Rotation)</span>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                          Follows standard broadcast radio guidelines: from 8:00 PM to 6:00 AM, this station automatically prefers quieter, slower, and more relaxed songs (detected via BPM, Mood/Style tags, and acoustic/tempo cues), returning to its daytime rotation at 6:00 AM.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={editorDaypartsEnabled}
-                        onClick={() => setEditorDaypartsEnabled((prev) => !prev)}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                          editorDaypartsEnabled
-                            ? 'bg-indigo-600'
-                            : 'bg-zinc-300 dark:bg-zinc-700'
-                        }`}
-                        title="Toggle 8:00 PM – 6:00 AM overnight chill dayparting"
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
-                            editorDaypartsEnabled ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {preview && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-600 dark:text-zinc-400 pt-1 font-mono tabular-nums">
-                        <span>
-                          Overnight Chill Pool:{' '}
-                          <strong className="text-zinc-900 dark:text-zinc-100">
-                            {preview.chillTrackCount}
-                          </strong>{' '}
-                          quiet/slow &middot;{' '}
-                          <strong className="text-zinc-900 dark:text-zinc-100">
-                            {preview.balancedTrackCount}
-                          </strong>{' '}
-                          mid-tempo &middot;{' '}
-                          <strong className="text-zinc-900 dark:text-zinc-100">
-                            {preview.upbeatTrackCount}
-                          </strong>{' '}
-                          upbeat
-                        </span>
-                        {preview.chillTrackCount < 3 && preview.matchingTrackCount > 0 && (
-                          <span className="text-amber-600 dark:text-amber-400 font-sans">
-                            Blends in mid-tempo tracks overnight so playback never loops a small pool
-                          </span>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
               )}

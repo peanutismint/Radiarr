@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import {
   extractCanonicalGenreDisplays,
-  partitionDaypartTrackPools,
   resolveTrackEraMetadata,
 } from '../../shared/metadataNormalizer.ts';
 import {
@@ -247,12 +246,10 @@ class ScheduleEngine {
       const station = rowToStation(r);
       const matching = getMatchingTracksFromDb(station.rules);
       const matchingDurationMs = matching.reduce((acc, t) => acc + t.durationMs, 0);
-      const { chillCount } = partitionDaypartTrackPools(matching);
       return {
         ...station,
         matchingTrackCount: matching.length,
         matchingDurationMs,
-        chillTrackCount: chillCount,
       };
     });
   }
@@ -266,12 +263,10 @@ class ScheduleEngine {
     const station = rowToStation(row);
     const matching = getMatchingTracksFromDb(station.rules);
     const matchingDurationMs = matching.reduce((acc, t) => acc + t.durationMs, 0);
-    const { chillCount } = partitionDaypartTrackPools(matching);
     return {
       ...station,
       matchingTrackCount: matching.length,
       matchingDurationMs,
-      chillTrackCount: chillCount,
     };
   }
 
@@ -601,7 +596,6 @@ class ScheduleEngine {
     const scheduleChanged =
       filterRulesChanged ||
       playModeChanged ||
-      daypartsChanged ||
       Boolean(patch.refreshPinnedPool);
     const nextRevision =
       scheduleChanged || crossfadeChanged ? existing.revision + 1 : existing.revision;
@@ -798,13 +792,11 @@ class ScheduleEngine {
 
   /**
    * Live preview of candidate rules: returns matching track count, total duration, sample tracks,
-   * daypart energy breakdown, and distinct album artworks.
+   * and distinct album artworks.
    */
   public previewRules(rules: StationRules): StationPreviewResponse {
     const matching = getMatchingTracksFromDb(rules || {});
     const matchingDurationMs = matching.reduce((acc, t) => acc + t.durationMs, 0);
-    const { chillCount, balancedCount, upbeatCount } =
-      partitionDaypartTrackPools(matching);
 
     const sampleTracks = matching.slice(0, 25).map((t) => ({
       id: t.id,
@@ -869,9 +861,6 @@ class ScheduleEngine {
     return {
       matchingTrackCount: matching.length,
       matchingDurationMs,
-      chillTrackCount: chillCount,
-      balancedTrackCount: balancedCount,
-      upbeatTrackCount: upbeatCount,
       sampleTracks,
       sampleArtworks,
     };

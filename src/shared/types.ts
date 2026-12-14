@@ -153,7 +153,9 @@ export interface StationRecord {
   crossfadeSeconds: number;
   playMode: PlayMode;
   rules: StationRules;
+  /** Unused: dayparting was removed. Kept so older databases, backups and the phone app still load. */
   daypartsEnabled: boolean;
+  /** Unused: dayparting was removed. */
   dayparts: DaypartRule[];
   tileColor: string;
   customColor: boolean;
@@ -171,7 +173,6 @@ export type TrackEnergyLevel = 1 | 2 | 3;
 export interface StationWithStats extends StationRecord {
   matchingTrackCount: number;
   matchingDurationMs: number;
-  chillTrackCount?: number;
 }
 
 export interface TrackRecord {
@@ -227,7 +228,6 @@ export interface ScheduledTrackSlot {
   endMs: number;
   cycleNumber: number;
   indexInCycle: number;
-  daypartId?: 'day' | 'night';
   segmentId?: string;
 }
 
@@ -347,9 +347,6 @@ export interface ScanResultsOverview {
 export interface StationPreviewResponse {
   matchingTrackCount: number;
   matchingDurationMs: number;
-  chillTrackCount: number;
-  balancedTrackCount: number;
-  upbeatTrackCount: number;
   sampleTracks: Array<{
     id: string;
     title: string;

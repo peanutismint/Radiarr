@@ -1,4 +1,4 @@
-import type { TrackEnergyLevel, TrackRecord } from './types.ts';
+import type { TrackEnergyLevel } from './types.ts';
 
 /**
  * Canonical genre alias table to unify hyphenation, spacing, and spelling variants
@@ -396,7 +396,7 @@ const UPBEAT_GENRES_SET = new Set([
 
 /**
  * Computes a deterministic 3-tier energy profile for a track:
- *   1 = Quiet / Slow / Chill (preferred during 8:00 PM – 6:00 AM overnight dayparting)
+ *   1 = Quiet / Slow / Chill
  *   2 = Balanced / Mid-Tempo
  *   3 = Upbeat / High-Energy
  */
@@ -448,83 +448,4 @@ export function computeTrackEnergyLevel(input: {
 
   // 4. Default balanced mid-tempo
   return 2;
-}
-
-/**
- * Returns true if the given wall-clock hour (0–23) or timestamp (ms) falls in the standard
- * overnight radio dayparting window (8:00 PM – 6:00 AM local server time).
- */
-export function isOvernightDaypartHour(hourOrTimeMs: number): boolean {
-  const hour =
-    hourOrTimeMs >= 0 && hourOrTimeMs < 24
-      ? Math.floor(hourOrTimeMs)
-      : new Date(hourOrTimeMs).getHours();
-  return hour >= 20 || hour < 6;
-}
-
-/**
- * Partitions a station's matching track pool into Daytime (6:00 AM – 8:00 PM)
- * and Overnight Chill (8:00 PM – 6:00 AM) pools with graceful fallback for small libraries.
- */
-export function partitionDaypartTrackPools(
-  matchingTracks: readonly TrackRecord[]
-): {
-  dayPool: TrackRecord[];
-  nightPool: TrackRecord[];
-  chillCount: number;
-  balancedCount: number;
-  upbeatCount: number;
-} {
-  const chillTracks: TrackRecord[] = [];
-  const balancedTracks: TrackRecord[] = [];
-  const upbeatTracks: TrackRecord[] = [];
-
-  for (const t of matchingTracks) {
-    const level =
-      t.energyLevel ??
-      computeTrackEnergyLevel({
-        title: t.title,
-        album: t.album,
-        genre: t.genre,
-        mood: t.mood,
-        bpm: t.bpm,
-        durationMs: t.durationMs,
-      });
-
-    if (level === 1) {
-      chillTracks.push(t);
-    } else if (level === 3) {
-      upbeatTracks.push(t);
-    } else {
-      balancedTracks.push(t);
-    }
-  }
-
-  // Overnight Pool (8:00 PM – 6:00 AM):
-  // Prefers energyLevel === 1 (Quiet/Slow). If fewer than 3 tracks are strictly level 1,
-  // blends in balanced tracks (energyLevel <= 2) so the station has healthy overnight variety.
-  // If still empty, falls back to the full station catalog.
-  let nightPool: TrackRecord[];
-  if (chillTracks.length >= 3 || (chillTracks.length > 0 && matchingTracks.length <= 4)) {
-    nightPool = chillTracks;
-  } else if (chillTracks.length + balancedTracks.length > 0) {
-    nightPool = [...chillTracks, ...balancedTracks];
-  } else {
-    nightPool = [...matchingTracks];
-  }
-
-  // Daytime Pool (6:00 AM – 8:00 PM):
-  // Prefers balanced + upbeat tracks (energyLevel >= 2) when abundant, or uses the full pool
-  // so no tracks are starved on small stations.
-  const midAndUpbeat = [...balancedTracks, ...upbeatTracks];
-  const dayPool =
-    midAndUpbeat.length >= 3 ? midAndUpbeat : [...matchingTracks];
-
-  return {
-    dayPool,
-    nightPool,
-    chillCount: chillTracks.length,
-    balancedCount: balancedTracks.length,
-    upbeatCount: upbeatTracks.length,
-  };
 }

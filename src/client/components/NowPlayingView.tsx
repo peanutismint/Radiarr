@@ -3,7 +3,6 @@ import {
   ChevronRight,
   Disc,
   ListOrdered,
-  Moon,
   Pause,
   Play,
   Radio,
@@ -14,7 +13,6 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { isOvernightDaypartHour } from '../../shared/metadataNormalizer.ts';
 import type {
   EpgResponse,
   PlayMode,
@@ -311,9 +309,6 @@ export function NowPlayingView({
     nowPlaying && nowPlaying.transcodeReady && !isRealtimeLocked
   );
   const effectiveVolume = isMuted ? 0 : volume;
-  const isOvernightSlot =
-    nowPlaying?.daypartId === 'night' ||
-    isOvernightDaypartHour(new Date(nowServerMs + offsetMs).getHours());
 
   const currentIdx = stations.findIndex((s) => s.id === station.id);
   const hasAdjacent =
@@ -402,17 +397,6 @@ export function NowPlayingView({
                 </>
               )}
 
-              {station.daypartsEnabled && (
-                <>
-                  <span aria-hidden="true" className="text-zinc-600">&middot;</span>
-                  <span className="inline-flex items-center gap-1 text-indigo-300 font-medium shrink-0">
-                    <Moon className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                    <span>
-                      {isOvernightSlot ? 'Night Chill (8P–6A)' : 'Dayparting'}
-                    </span>
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>

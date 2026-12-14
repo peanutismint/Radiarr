@@ -21,11 +21,11 @@ These files from the Radiarr web repository are pure TypeScript with zero Node-s
 
 1. **`src/server/engine/ScheduleEngine.ts`** – Deterministic radio timeline generator
 2. **`src/server/engine/CycleGenerator.ts`** – Continuous playlist cycler & shuffle bag
-3. **`src/server/engine/RuleMatcher.ts`** – Tag, genre, era, dayparting, and BPM filtering logic
+3. **`src/server/engine/RuleMatcher.ts`** – Tag, genre, era, and BPM filtering logic
 4. **`src/server/engine/ScheduleResolver.ts`** – Point-in-time slot and overlap resolver
 5. **`src/server/engine/prng.ts`** – Seeded pseudo-random number generator
 6. **`src/shared/stationVisuals.ts`** – Station color schemes, channel numbering, and badge styling
-7. **`src/shared/metadataNormalizer.ts`** – Dayparting hour calculations and metadata cleanup
+7. **`src/shared/metadataNormalizer.ts`** – Metadata cleanup
 8. **`src/client/utils/volumeLeveler.ts`** – Mastering era loudness normalization math
 9. **`src/server/sources/PlexService.ts`** – Plex REST client and track parsing utilities
 

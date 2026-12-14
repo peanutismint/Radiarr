@@ -63,7 +63,7 @@ Even with shortcut badges hidden for a clean visual aesthetic, full keyboard and
 
 ---
 
-## 4. Curating Stations, Crossfades & Dayparting (`Curation`)
+## 4. Curating Stations & Crossfades (`Curation`)
 
 Open the **Curation** tab to create, reorder, or customize your radio channels.
 
@@ -83,10 +83,7 @@ Inside a station's **Edit & Station Rules** panel:
   - **Album Shuffle**: Shuffles whole albums, playing each album from track 1 to the end without interruption.
   - **Track Shuffle**: Shuffles individual tracks across all matching rules, avoiding back-to-back tracks by the same artist.
 - **Gapless Dual-Deck Playback**: When **Crossfade** is turned **OFF** (the default for Straight and Album Shuffle stations), Radiarr preloads the upcoming track onto a secondary `<audio>` deck 25 seconds before the current track ends and switches decks at `0:00` with zero seek clipping or network delay.
-- **Crossfade Between Songs**: Located inside the **Transitions & Dayparting** section. Toggle **Crossfade** **ON** (the default for era/genre Track Shuffle stations) and choose a fade length (`2s`, `3s`, `5s`, or `8s`) for smooth radio-style overlaps.
-
-### 24-Hour Dayparting
-Enable **24-Hour Dayparting** on any station to change its musical rules throughout the day (for example, *06:00 Morning Coffee*, *12:00 Midday Indie*, *22:00 Late Night Ambient*). Each daypart slot can override genres, eras, libraries, and crossfade settings.
+- **Crossfade Between Songs**: Located inside the **Crossfade** section. Toggle **Crossfade** **ON** (the default for era/genre Track Shuffle stations) and choose a fade length (`2s`, `3s`, `5s`, or `8s`) for smooth radio-style overlaps.
 
 ---
 
@@ -94,7 +91,7 @@ Enable **24-Hour Dayparting** on any station to change its musical rules through
 
 - **Appearance (`Settings → Appearance`)**: Switch between **Light**, **Dark**, and **System** themes, and configure default station behavior and automatic library rescan intervals.
 - **Backup & Restore (`Settings → Backup & Restore`)**:
-  - **Station & Settings Config (`.json`)**: Lightweight export of all stations, channel order, dayparts, and Plex/NAS settings.
+  - **Station & Settings Config (`.json`)**: Lightweight export of all stations, channel order, and Plex/NAS settings.
   - **Full Portable Archive (`.json`)**: Includes your entire scanned track database alongside your stations so you can migrate Radiarr to a new machine and start listening before re-scanning.
   - **Scheduled Auto-Backups**: Configure automated snapshots with custom intervals (`minutes`, `hours`, `days`) and maximum retention pruning.
 

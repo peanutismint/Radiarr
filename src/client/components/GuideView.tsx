@@ -1,13 +1,11 @@
 import {
   Clock,
   Edit3,
-  Moon,
   Radio,
   RefreshCw,
   Star,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isOvernightDaypartHour } from '../../shared/metadataNormalizer.ts';
 import { buildStationRuleSummaryPills } from '../../shared/stationVisuals.ts';
 import type {
   EpgResponse,
@@ -258,7 +256,6 @@ export function GuideView({
   }
 
   const stations = epg?.stations || [];
-  const isServerNight = isOvernightDaypartHour(new Date(nowServerMs).getHours());
 
   return (
     <div className="relative">
@@ -276,12 +273,6 @@ export function GuideView({
               <span className="hidden xs:inline">Server Time:</span>{' '}
               {formatBroadcastWallTime(nowServerMs, appearance.timeFormat)}
             </span>
-            {isServerNight && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                <Moon className="w-3 h-3" />
-                Night Rotation Window (8 PM–6 AM)
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
@@ -481,22 +472,7 @@ export function GuideView({
                               category={station.category}
                               compact
                             />
-                            {station.daypartsEnabled && (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[9px] font-medium text-indigo-600 dark:text-indigo-400 shrink-0"
-                                title={
-                                  isServerNight
-                                    ? 'Night Rotation active (8 PM–6 AM Chill)'
-                                    : 'Radio Dayparting enabled (8 PM–6 AM Chill)'
-                                }
-                              >
-                                <Moon className="w-2.5 h-2.5" />
-                                <span className="hidden sm:inline">
-                                  {isServerNight ? 'Night' : '8P–6A'}
-                                </span>
-                              </span>
-                            )}
-                            {!station.daypartsEnabled && rulePills[0] && (
+                            {rulePills[0] && (
                               <span className="hidden sm:inline text-[9px] text-zinc-500 dark:text-zinc-400 truncate">
                                 {rulePills[0]}
                               </span>
