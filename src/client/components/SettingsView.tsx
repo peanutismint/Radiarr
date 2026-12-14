@@ -49,9 +49,15 @@ import type {
   PlexServerDevice,
   RescanIntervalMinutes,
   ScanResultsOverview,
+  NoRepeatSetting,
   ServerSettings,
   StationWithStats,
   StoredBackupItem,
+} from '../../shared/types.ts';
+import {
+  NO_REPEAT_MINUTE_OPTIONS,
+  NO_REPEAT_SONG_OPTIONS,
+  normalizeNoRepeat,
 } from '../../shared/types.ts';
 import { useAppearance } from '../hooks/useAppearance.ts';
 import { useTheme } from '../hooks/useTheme.ts';
@@ -92,6 +98,7 @@ export function SettingsView({
   onTriggerScan,
   onCancelScan,
   onBackupRestored,
+  onStationsChanged,
   stations,
 }: SettingsViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<SettingsSubTab>('sources');
@@ -1199,6 +1206,63 @@ export function SettingsView({
                 Playback
               </h2>
             </div>
+
+            {/* Don't repeat a song within… (Track Shuffle stations) */}
+            {(() => {
+              const noRepeat = normalizeNoRepeat(settings?.noRepeat);
+              const options =
+                noRepeat.mode === 'minutes' ? NO_REPEAT_MINUTE_OPTIONS : NO_REPEAT_SONG_OPTIONS;
+              const save = async (next: NoRepeatSetting) => {
+                if (next.mode === noRepeat.mode && next.value === noRepeat.value) return;
+                await onUpdateSettings({ noRepeat: next });
+                onStationsChanged?.();
+              };
+              return (
+                <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 space-y-3">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Don't repeat a song within…
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                      Track Shuffle stations only. Stops a song from coming back soon after it played when a station starts a new pass through its songs. Small stations use a shorter gap (up to a third of their songs). Changing this reshuffles your Track Shuffle stations.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden text-[11px] font-medium">
+                      {(['songs', 'minutes'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() =>
+                            void save({ mode, value: mode === 'songs' ? 5 : 15 })
+                          }
+                          className={`px-3 py-1.5 transition ${
+                            noRepeat.mode === mode
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          {mode === 'songs' ? 'Songs' : 'Minutes'}
+                        </button>
+                      ))}
+                    </div>
+                    <select
+                      value={noRepeat.value}
+                      onChange={(e) =>
+                        void save({ mode: noRepeat.mode, value: Number(e.target.value) })
+                      }
+                      className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                    >
+                      {options.map((v) => (
+                        <option key={v} value={v}>
+                          {v === 0 ? 'None' : `${v} ${noRepeat.mode === 'songs' ? 'songs' : 'minutes'}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Autoplay on Page Load Subsection */}
             <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 space-y-3.5">

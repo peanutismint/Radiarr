@@ -111,6 +111,32 @@ export interface ServerSettings {
   jellyfinConfig?: JellyfinConfig;
   forceTranscodeFlac?: boolean; // When true, transcode FLAC/ALAC to 320k MP3 for Safari/iOS and mobile compatibility
   autoSkipUnplayable?: boolean; // When true (default), automatically skip forward after a track error
+  noRepeat?: NoRepeatSetting; // Track Shuffle: keep a song from coming back too soon across cycle boundaries
+}
+
+/**
+ * "Don't repeat a song within…" for Track Shuffle stations.
+ * value 0 = none (a song still never plays twice in a row).
+ */
+export type NoRepeatMode = 'songs' | 'minutes';
+export interface NoRepeatSetting {
+  mode: NoRepeatMode;
+  value: number;
+}
+export const NO_REPEAT_SONG_OPTIONS = [0, 3, 5, 10, 20] as const;
+export const NO_REPEAT_MINUTE_OPTIONS = [0, 15, 30, 60] as const;
+export const DEFAULT_NO_REPEAT: NoRepeatSetting = { mode: 'songs', value: 5 };
+
+/** Returns a valid setting (falls back to the default for anything unrecognised). */
+export function normalizeNoRepeat(raw: unknown): NoRepeatSetting {
+  const r = raw as Partial<NoRepeatSetting> | null | undefined;
+  if (r && r.mode === 'songs' && (NO_REPEAT_SONG_OPTIONS as readonly number[]).includes(Number(r.value))) {
+    return { mode: 'songs', value: Number(r.value) };
+  }
+  if (r && r.mode === 'minutes' && (NO_REPEAT_MINUTE_OPTIONS as readonly number[]).includes(Number(r.value))) {
+    return { mode: 'minutes', value: Number(r.value) };
+  }
+  return { ...DEFAULT_NO_REPEAT };
 }
 
 export type StationCategory =

@@ -8,7 +8,10 @@ import {
   PlayMode,
   RescanIntervalMinutes,
   ServerSettings,
+  normalizeNoRepeat,
 } from '../../shared/types.ts';
+import { setNoRepeatSetting } from '../engine/CycleGenerator.ts';
+import { scheduleEngine } from '../engine/ScheduleEngine.ts';
 import { MUSIC_DIR } from '../config.ts';
 import { db } from '../db/index.ts';
 import { scannerService } from '../scanner/ScannerService.ts';
@@ -45,6 +48,7 @@ const DEFAULT_SETTINGS: ServerSettings = {
   defaultPlayMode: 'shuffle',
   defaultSmartUpdate: true,
   nasConfig: { ...DEFAULT_NAS_CONFIG },
+  noRepeat: normalizeNoRepeat(undefined),
 };
 
 let rescanTimer: ReturnType<typeof setInterval> | null = null;
@@ -55,6 +59,7 @@ export function getServerSettings(): ServerSettings {
     .get() as { value_json: string } | undefined;
 
   if (!row) {
+    setNoRepeatSetting(DEFAULT_SETTINGS.noRepeat);
     return { ...DEFAULT_SETTINGS, nasConfig: { ...DEFAULT_NAS_CONFIG } };
   }
 
@@ -81,7 +86,12 @@ export function getServerSettings(): ServerSettings {
           : '3.0',
     };
 
+    // Keep the shuffle engine's no-repeat setting in step with what's saved (startup, restores).
+    const noRepeat = normalizeNoRepeat(parsed.noRepeat);
+    setNoRepeatSetting(noRepeat);
+
     return {
+      noRepeat,
       rescanIntervalMinutes:
         typeof parsed.rescanIntervalMinutes === 'number'
           ? (parsed.rescanIntervalMinutes as RescanIntervalMinutes)
@@ -164,7 +174,14 @@ export function saveServerSettings(patch: Partial<ServerSettings>): ServerSettin
   const nextPlex =
     patch.plexConfig !== undefined ? patch.plexConfig : current.plexConfig;
 
+  const currentNoRepeat = normalizeNoRepeat(current.noRepeat);
+  const nextNoRepeat =
+    patch.noRepeat !== undefined ? normalizeNoRepeat(patch.noRepeat) : currentNoRepeat;
+  const noRepeatChanged =
+    nextNoRepeat.mode !== currentNoRepeat.mode || nextNoRepeat.value !== currentNoRepeat.value;
+
   const next: ServerSettings = {
+    noRepeat: nextNoRepeat,
     rescanIntervalMinutes:
       typeof patch.rescanIntervalMinutes === 'number' &&
       validIntervals.has(patch.rescanIntervalMinutes)
@@ -202,6 +219,17 @@ export function saveServerSettings(patch: Partial<ServerSettings>): ServerSettin
   `).run(JSON.stringify(next));
 
   applyScheduledRescanTimer(next.rescanIntervalMinutes);
+
+  setNoRepeatSetting(nextNoRepeat);
+  if (noRepeatChanged) {
+    // New cycle orders: re-anchor Track Shuffle stations from now, like a Reshuffle,
+    // so nothing jumps mid-song. Album Shuffle and Straight stations are unaffected.
+    for (const station of scheduleEngine.listStations()) {
+      if (station.playMode === 'shuffle') {
+        scheduleEngine.regenerateStation(station.id);
+      }
+    }
+  }
   return next;
 }
 
