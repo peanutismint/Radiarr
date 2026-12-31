@@ -49,6 +49,14 @@ import {
   buildCurationLibraryScope,
   partitionForScope,
 } from '../../shared/curationLibraryScope.ts';
+import {
+  describeAirSchedule,
+  describeOffAir,
+  normalizeAirSchedule,
+  type AirSchedule,
+} from '../../shared/airSchedule.ts';
+import { AirScheduleEditor } from './AirScheduleEditor.tsx';
+import { cleanExclude, ExcludeEditor } from './ExcludeEditor.tsx';
 import { ChannelBadge, StationCategoryPill } from './ChannelBadge.tsx';
 import { ResizableBox } from './ResizableBox.tsx';
 import { apiFetch } from '../utils/apiInterceptor.ts';
@@ -59,6 +67,7 @@ interface CurationViewProps {
   initialEditStationId?: string | null;
   onClearInitialEditStationId?: () => void;
   onStationsChanged: () => void;
+  onUpdateSettings: (patch: Partial<ServerSettings>) => Promise<void>;
 }
 
 function inferDefaultCrossfade(playMode: PlayMode, rules: StationRules): boolean {
@@ -119,6 +128,7 @@ export function CurationView({
   initialEditStationId,
   onClearInitialEditStationId,
   onStationsChanged,
+  onUpdateSettings,
 }: CurationViewProps) {
   const [stations, setStations] = useState<StationWithStats[]>([]);
   const [options, setOptions] = useState<CurationMetadataOptions | null>(null);
@@ -204,6 +214,7 @@ export function CurationView({
   const [editorPlayMode, setEditorPlayMode] = useState<PlayMode>('shuffle');
   const [editorRules, setEditorRules] = useState<StationRules>({});
   const [editorEnabled, setEditorEnabled] = useState<boolean>(true);
+  const [editorAirSchedule, setEditorAirSchedule] = useState<AirSchedule | null>(null);
   const [editorSmartUpdate, setEditorSmartUpdate] = useState<boolean>(true);
   const [editorCrossfadeEnabled, setEditorCrossfadeEnabled] = useState<boolean>(true);
   const [editorCrossfadeSeconds, setEditorCrossfadeSeconds] =
@@ -507,6 +518,7 @@ export function CurationView({
     setEditorPlayMode(defaultMode);
     setEditorRules(initialRules);
     setEditorEnabled(true);
+    setEditorAirSchedule(null);
     setEditorSmartUpdate(defaultSmart);
     setEditorCrossfadeEnabled(inferDefaultCrossfade(defaultMode, initialRules));
     setEditorCrossfadeSeconds(5);
@@ -532,8 +544,10 @@ export function CurationView({
         genres: station.rules.genres || [],
         yearMin: station.rules.yearMin ?? null,
         yearMax: station.rules.yearMax ?? null,
+        exclude: cleanExclude(station.rules.exclude),
       });
       setEditorEnabled(station.enabled);
+      setEditorAirSchedule(station.airSchedule ?? null);
       setEditorSmartUpdate(station.smartUpdate);
       setEditorCrossfadeEnabled(station.crossfadeEnabled);
       setEditorCrossfadeSeconds(
@@ -603,6 +617,19 @@ export function CurationView({
     }
   };
 
+  // Docker runs on UTC unless told otherwise, which would put "10pm" hours out. The first time a
+  // schedule is saved there, use this browser's time zone (changeable in Settings).
+  const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const needsBrowserTimeZone =
+    !!settings &&
+    !settings.timeZone &&
+    /^(Etc\/)?(UTC|GMT|UCT)$/.test(settings.systemTimeZone || 'UTC') &&
+    !!browserTimeZone &&
+    browserTimeZone !== settings.systemTimeZone;
+  const scheduleTimeZone =
+    settings?.timeZone || (needsBrowserTimeZone ? browserTimeZone : settings?.systemTimeZone) || browserTimeZone;
+  const clock24 = appearance.timeFormat === '24h';
+
   const handleSaveStation = async () => {
     if (!editorName.trim()) return;
     setSaving(true);
@@ -638,6 +665,13 @@ export function CurationView({
       ) {
         cleanedRules.yearMax = editorRules.yearMax;
       }
+      const exclude = cleanExclude(editorRules.exclude);
+      if (exclude) cleanedRules.exclude = exclude;
+
+      const airSchedule = normalizeAirSchedule(editorAirSchedule);
+      if (airSchedule && needsBrowserTimeZone) {
+        await onUpdateSettings({ timeZone: browserTimeZone });
+      }
 
       const payload = {
         name: editorName.trim(),
@@ -650,6 +684,7 @@ export function CurationView({
         tileColor: effectiveEditorTileColor,
         customColor: editorCustomColor,
         thumbnailUrl: trimmedThumb,
+        airSchedule,
       };
 
       if (editingId === 'new') {
@@ -1628,7 +1663,7 @@ export function CurationView({
                         size="md"
                       />
 
-                      <div className="min-w-0 flex-1">
+                      <div className={`min-w-0 flex-1 ${st.enabled && st.onAir ? '' : 'opacity-60'}`}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                             {st.name}
@@ -1653,6 +1688,12 @@ export function CurationView({
                           {!st.enabled && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
                               Disabled
+                            </span>
+                          )}
+                          {st.enabled && !st.onAir && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                              {st.nextOnAir ? 'Off air · ' : ''}
+                              {describeOffAir(st.nextOnAir, clock24)}
                             </span>
                           )}
                         </div>
@@ -1684,6 +1725,12 @@ export function CurationView({
                               ? `Crossfade ${st.crossfadeSeconds}s`
                               : 'No Crossfade'}
                           </span>
+                          {st.airSchedule && (
+                            <>
+                              <span>&middot;</span>
+                              <span>On air {describeAirSchedule(st.airSchedule, clock24)}</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2422,6 +2469,23 @@ export function CurationView({
                 </p>
               </div>
             </div>
+
+            {/* Exclude */}
+            <ExcludeEditor
+              key={`exclude-${editingId}`}
+              value={editorRules.exclude}
+              options={options}
+              onChange={(exclude) => setEditorRules((prev) => ({ ...prev, exclude }))}
+            />
+
+            {/* On air schedule */}
+            <AirScheduleEditor
+              key={`air-${editingId}`}
+              value={editorAirSchedule}
+              onChange={setEditorAirSchedule}
+              clock24={clock24}
+              timeZone={scheduleTimeZone}
+            />
 
             {/* Crossfade Section */}
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">

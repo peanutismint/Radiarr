@@ -40,7 +40,7 @@ import {
   Database,
   Save,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AutoBackupConfig,
   AutoBackupUnit,
@@ -109,6 +109,14 @@ export function SettingsView({
 
   const defaultStation =
     stations?.find((s) => s.id === appearance.defaultStationId) || null;
+  const timeZones = useMemo(() => {
+    const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+    return [
+      ...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, settings?.timeZone, ...all]),
+    ]
+      .filter((z): z is string => !!z)
+      .sort();
+  }, [settings?.timeZone]);
 
   const progress = overview?.progress;
   const latestRun = overview?.latestRun;
@@ -1264,6 +1272,36 @@ export function SettingsView({
               );
             })()}
 
+            {/* Time zone for "On air" schedules */}
+            <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  Time zone for station schedules
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                  The clock used by stations with an On air schedule.
+                </p>
+              </div>
+              <select
+                aria-label="Time zone for station schedules"
+                value={settings?.timeZone || ''}
+                onChange={(e) =>
+                  void (async () => {
+                    await onUpdateSettings({ timeZone: e.target.value });
+                    onStationsChanged?.();
+                  })()
+                }
+                className="max-w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="">Server default ({settings?.systemTimeZone || 'UTC'})</option>
+                {timeZones.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Autoplay on Page Load Subsection */}
             <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1370,7 +1408,9 @@ export function SettingsView({
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                             {defaultStation
                               ? `Default: CH ${defaultStation.channelNumber} — ${defaultStation.name}`
-                              : 'No default station designated yet'}
+                              : appearance.defaultStationId && stations
+                                ? 'Your default station is off the air right now'
+                                : 'No default station designated yet'}
                           </span>
                           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                             {defaultStation

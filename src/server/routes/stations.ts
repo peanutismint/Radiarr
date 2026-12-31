@@ -1,4 +1,5 @@
 import express from 'express';
+import type { AirSchedule } from '../../shared/airSchedule.ts';
 import { PlayMode, StationRules } from '../../shared/types.ts';
 import { streamTrackAudio } from '../audio/StreamService.ts';
 import { scheduleEngine } from '../engine/ScheduleEngine.ts';
@@ -34,9 +35,9 @@ stationsRouter.all('/integrations/voice-play', (req, res) => {
     (req.body as { station?: string; name?: string; q?: string } | undefined)?.q;
   const queryStr = String(queryParam || bodyParam || '').trim().toLowerCase();
 
-  const stations = scheduleEngine.listStations().filter((s) => s.enabled);
+  const stations = scheduleEngine.listOnAirStations();
   if (stations.length === 0) {
-    res.status(404).json({ error: 'No enabled stations found' });
+    res.status(404).json({ error: 'No stations are on the air' });
     return;
   }
 
@@ -263,6 +264,7 @@ stationsRouter.post('/stations', requireAuth('curator'), (req, res) => {
     tileColor,
     customColor,
     thumbnailUrl,
+    airSchedule,
   } = req.body as {
     name?: string;
     channelNumber?: number;
@@ -276,6 +278,7 @@ stationsRouter.post('/stations', requireAuth('curator'), (req, res) => {
     tileColor?: string;
     customColor?: boolean;
     thumbnailUrl?: string | null;
+    airSchedule?: AirSchedule | null;
   };
 
   if (!name || typeof name !== 'string' || !name.trim()) {
@@ -301,6 +304,7 @@ stationsRouter.post('/stations', requireAuth('curator'), (req, res) => {
       tileColor,
       customColor,
       thumbnailUrl,
+      airSchedule,
     });
     res.status(201).json({ station });
   } catch (err) {
@@ -338,6 +342,7 @@ stationsRouter.put('/stations/:id', requireAuth('curator'), (req, res) => {
     tileColor?: string;
     customColor?: boolean;
     thumbnailUrl?: string | null;
+    airSchedule?: AirSchedule | null;
   };
 
   try {
@@ -468,7 +473,10 @@ stationsRouter.get('/epg', (req, res) => {
       ? Number(toParam)
       : undefined;
 
-  const epg = scheduleEngine.getEpgWindow(fromMs, toMs);
+  // `keep`: the station this listener is tuned to, so it stays put when its slot ends.
+  const keepStationId = typeof req.query.keep === 'string' ? req.query.keep : null;
+
+  const epg = scheduleEngine.getEpgWindow(fromMs, toMs, Date.now(), { keepStationId });
   res.json(epg);
 });
 

@@ -263,9 +263,14 @@ export default function App() {
     : [];
 
   // 1. Fetch EPG window once (and when user refreshes or station revision changes)
+  // The station you're tuned to is kept in the list when its "On air" slot ends, so it plays on
+  // until you change station.
+  const epgKeepStationIdRef = useRef<string | null>(null);
+  const nextAirRefreshMsRef = useRef<number>(0);
   const fetchEpgWindow = useCallback(async () => {
     try {
-      const res = await apiFetch('/api/epg');
+      const keep = epgKeepStationIdRef.current;
+      const res = await apiFetch(`/api/epg${keep ? `?keep=${encodeURIComponent(keep)}` : ''}`);
       if (!res.ok) return;
       const data: EpgResponse = await res.json();
       clockSkewMsRef.current = data.serverTimeMs - Date.now();
@@ -317,10 +322,28 @@ export default function App() {
       setNowServerMs(currentServer);
       if (epg && currentServer > epg.toMs - 5 * 60 * 1000) {
         void fetchEpgWindow();
+      } else if (
+        epg?.nextAirChangeMs &&
+        currentServer >= epg.nextAirChangeMs &&
+        currentServer >= nextAirRefreshMsRef.current
+      ) {
+        // A scheduled station has just gone on or off the air (retry at most every 10 seconds).
+        nextAirRefreshMsRef.current = currentServer + 10_000;
+        void fetchEpgWindow();
       }
     }, 250);
     return () => clearInterval(timer);
   }, [epg, fetchEpgWindow]);
+
+  // Changed away from a station whose slot had ended: it can leave the list now.
+  useEffect(() => {
+    epgKeepStationIdRef.current = activeStationId;
+    if (epg?.stations.some((s) => !s.station.onAir && s.station.id !== activeStationId)) {
+      void fetchEpgWindow();
+    }
+    // Only when the station changes, not on every guide refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStationId]);
 
   // 2. Tune in to a station using the dual <audio> decks
   const tuneToStation = useCallback(
@@ -2053,6 +2076,7 @@ export default function App() {
             initialEditStationId={curationEditStationId}
             onClearInitialEditStationId={() => setCurationEditStationId(null)}
             onStationsChanged={handleStationsChanged}
+            onUpdateSettings={handleUpdateSettings}
           />
         )}
 

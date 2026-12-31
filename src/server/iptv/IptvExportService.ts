@@ -1,3 +1,4 @@
+import { isOnAirDuring } from '../../shared/airSchedule.ts';
 import { spawn } from 'node:child_process';
 import type { Request, Response } from 'express';
 import { TRANSCODE_BITRATE_KBPS } from '../config.ts';
@@ -51,7 +52,12 @@ function formatXmltvTimestamp(ms: number): string {
 export function serveM3uPlaylist(req: Request, res: Response): void {
   const baseUrl = getBaseUrl(req);
   const xmltvUrl = `${baseUrl}/api/xmltv.xml`;
-  const stations = scheduleEngine.listStations().filter((s) => s.enabled);
+  // TV apps only re-read this list now and then, so include any scheduled station that's on in
+  // the next 24 hours. The XMLTV guide shows when each one is actually on.
+  const now = Date.now();
+  const stations = scheduleEngine
+    .listStations(now)
+    .filter((s) => s.enabled && isOnAirDuring(s.airSchedule, now, now + 24 * 60 * 60 * 1000));
 
   const lines: string[] = [
     `#EXTM3U url-tvg="${xmltvUrl}" x-tvg-url="${xmltvUrl}"`,
@@ -111,7 +117,7 @@ export function serveXmltvEpg(req: Request, res: Response): void {
   const fromMs = nowMs - 60 * 60 * 1000;
   const toMs = nowMs + hoursAhead * 60 * 60 * 1000;
 
-  const epg = scheduleEngine.getEpgWindow(fromMs, toMs, nowMs);
+  const epg = scheduleEngine.getEpgWindow(fromMs, toMs, nowMs, { wholeWindow: true });
 
   const xml: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,

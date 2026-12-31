@@ -58,6 +58,10 @@ Radiarr is like [Tunarr](https://github.com/chrisbenincasa/tunarr), but for musi
 
 **📺 Works with other players.** Radiarr publishes its stations as a standard M3U playlist with an XMLTV guide, so you can add them to Jellyfin, Plex Live TV, Kodi, TiviMate, or VLC.
 
+**🎄 Holiday, seasonal and timed stations.** Give a station an "On air" schedule by date, day or time: a Christmas mix every December, a night owls station from 10pm, a wake-up show on weekday mornings. It appears and disappears from the guide by itself.
+
+**🚫 Exclude rules.** Keep libraries, genres, artists or albums out of a station, so the Christmas songs stay out of your all-music shuffle.
+
 **📦 Bulk station management.** Select several stations to drag, reorder, duplicate, reshuffle, enable, or delete them together.
 
 **🧰 Diagnostics.** A built-in log shows playback events, transcodes, and connection tests, with a one-click export when something needs investigating.
@@ -171,7 +175,7 @@ Everything works with the defaults. These environment variables are optional.
 | Variable | Default | What it does |
 | :--- | :--- | :--- |
 | `PORT` | `8484` | Port for the web interface |
-| `TZ` | `UTC` | Timezone for the guide. Set this to your own, for example `America/Los_Angeles` |
+| `TZ` | `UTC` | Timezone for the guide and station schedules. Set this to your own, for example `America/Los_Angeles` |
 | `CONFIG_DIR` | `/config` in Docker | Where the database, artwork cache, and backups are kept |
 | `MUSIC_DIR` | `/music` in Docker | Folder scanned for local music |
 | `TRANSCODE_BITRATE_KBPS` | `192` | MP3 quality used when a format has to be converted |

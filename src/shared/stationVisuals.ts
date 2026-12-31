@@ -207,6 +207,17 @@ export function buildStationRuleSummaryPills(rules: StationRules): string[] {
     pills.push(`≤${rules.yearMax}`);
   }
 
+  const ex = rules.exclude;
+  if (ex) {
+    // Library names aren't known here, so libraries only count towards the total.
+    const named = [...(ex.genres || []), ...(ex.artists || [])];
+    const total = named.length + (ex.albums?.length || 0) + (ex.libraryIds?.length || 0);
+    if (total > 0) {
+      if (total === 1 && named.length === 1) pills.push(`Not ${named[0]}`);
+      else pills.push(`${total} excluded`);
+    }
+  }
+
   return pills;
 }
 

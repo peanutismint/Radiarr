@@ -56,7 +56,36 @@ export function filterTracksByRules(
       ? rules.yearMax
       : null;
 
+  const exLibSet = normalizeSet(rules.exclude?.libraryIds);
+  const exArtistSet = normalizeSet(rules.exclude?.artists);
+  const exAlbumSet = normalizeSet(rules.exclude?.albums);
+  const exGenreSet = normalizeGenreRuleSet(rules.exclude?.genres);
+
   return tracks.filter((t) => {
+    // Exclusions win over everything else.
+    if (exLibSet && exLibSet.has(t.libraryId.toLowerCase())) return false;
+    if (
+      exArtistSet &&
+      (exArtistSet.has(t.artist.trim().toLowerCase()) ||
+        exArtistSet.has((t.albumArtist || '').trim().toLowerCase()))
+    ) {
+      return false;
+    }
+    if (
+      exAlbumSet &&
+      (exAlbumSet.has(t.album.trim().toLowerCase()) || exAlbumSet.has(t.albumId.toLowerCase()))
+    ) {
+      return false;
+    }
+    if (exGenreSet && t.genre) {
+      // Every tag counts here, compilations included: better to leave out one song too many.
+      const keys = [
+        ...extractNormalizedGenreKeys(t.genre, false),
+        ...t.genre.split(/[,;/|]/).map((g) => g.trim().toLowerCase()),
+      ];
+      if (keys.some((k) => exGenreSet.has(k))) return false;
+    }
+
     if (libSet && !libSet.has(t.libraryId.toLowerCase())) {
       return false;
     }

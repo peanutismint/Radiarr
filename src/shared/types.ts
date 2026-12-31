@@ -1,3 +1,5 @@
+import type { AirSchedule, NextOnAir } from './airSchedule.ts';
+
 export const APP_VERSION = '0.8';
 
 export const SUPPORTED_EXTENSIONS = [
@@ -111,6 +113,8 @@ export interface ServerSettings {
   jellyfinConfig?: JellyfinConfig;
   forceTranscodeFlac?: boolean; // When true, transcode FLAC/ALAC to 320k MP3 for Safari/iOS and mobile compatibility
   autoSkipUnplayable?: boolean; // When true (default), automatically skip forward after a track error
+  timeZone?: string; // For "On air" schedules. Empty = use systemTimeZone
+  systemTimeZone?: string; // Read-only: the time zone the server itself runs in
   noRepeat?: NoRepeatSetting; // Track Shuffle: keep a song from coming back too soon across cycle boundaries
 }
 
@@ -160,6 +164,17 @@ export interface StationRules {
   crossfadeSeconds?: number;
   thumbnailUrl?: string | null;
   customColor?: boolean;
+  /** Music to leave out, whatever else matches. */
+  exclude?: ExcludeRules;
+  /** When the station is on the air. Missing = always. (Kept here so backups and syncs carry it.) */
+  airSchedule?: AirSchedule | null;
+}
+
+export interface ExcludeRules {
+  libraryIds?: string[];
+  artists?: string[];
+  albums?: string[];
+  genres?: string[];
 }
 
 export interface DaypartRule {
@@ -187,6 +202,8 @@ export interface StationRecord {
   customColor: boolean;
   thumbnailUrl: string | null;
   category: StationCategory;
+  /** When the station is on the air; null = always. */
+  airSchedule: AirSchedule | null;
   seed: number;
   epochMs: number;
   revision: number;
@@ -199,6 +216,10 @@ export type TrackEnergyLevel = 1 | 2 | 3;
 export interface StationWithStats extends StationRecord {
   matchingTrackCount: number;
   matchingDurationMs: number;
+  /** Inside its schedule right now (says nothing about `enabled`). */
+  onAir: boolean;
+  /** When an off-air station is next on; null = on now, or never again. */
+  nextOnAir: NextOnAir | null;
 }
 
 export interface TrackRecord {
@@ -279,6 +300,8 @@ export interface EpgResponse {
   fromMs: number;
   toMs: number;
   stations: EpgStationSchedule[];
+  /** When a scheduled station next goes on or off the air inside this window: time to refresh. */
+  nextAirChangeMs: number | null;
 }
 
 export type LibrarySourceType = 'local' | 'plex' | 'jellyfin';

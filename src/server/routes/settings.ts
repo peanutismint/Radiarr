@@ -10,6 +10,7 @@ import {
   ServerSettings,
   normalizeNoRepeat,
 } from '../../shared/types.ts';
+import { isValidTimeZone, setAirTimeZone } from '../../shared/airSchedule.ts';
 import { setNoRepeatSetting } from '../engine/CycleGenerator.ts';
 import { scheduleEngine } from '../engine/ScheduleEngine.ts';
 import { MUSIC_DIR } from '../config.ts';
@@ -51,6 +52,8 @@ const DEFAULT_SETTINGS: ServerSettings = {
   noRepeat: normalizeNoRepeat(undefined),
 };
 
+const SYSTEM_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
 let rescanTimer: ReturnType<typeof setInterval> | null = null;
 
 export function getServerSettings(): ServerSettings {
@@ -60,7 +63,8 @@ export function getServerSettings(): ServerSettings {
 
   if (!row) {
     setNoRepeatSetting(DEFAULT_SETTINGS.noRepeat);
-    return { ...DEFAULT_SETTINGS, nasConfig: { ...DEFAULT_NAS_CONFIG } };
+    setAirTimeZone(null);
+    return { ...DEFAULT_SETTINGS, systemTimeZone: SYSTEM_TIME_ZONE, nasConfig: { ...DEFAULT_NAS_CONFIG } };
   }
 
   try {
@@ -89,8 +93,13 @@ export function getServerSettings(): ServerSettings {
     // Keep the shuffle engine's no-repeat setting in step with what's saved (startup, restores).
     const noRepeat = normalizeNoRepeat(parsed.noRepeat);
     setNoRepeatSetting(noRepeat);
+    // The same goes for the clock "On air" schedules run on.
+    const timeZone = isValidTimeZone(parsed.timeZone) ? parsed.timeZone : '';
+    setAirTimeZone(timeZone);
 
     return {
+      timeZone,
+      systemTimeZone: SYSTEM_TIME_ZONE,
       noRepeat,
       rescanIntervalMinutes:
         typeof parsed.rescanIntervalMinutes === 'number'
@@ -181,6 +190,13 @@ export function saveServerSettings(patch: Partial<ServerSettings>): ServerSettin
     nextNoRepeat.mode !== currentNoRepeat.mode || nextNoRepeat.value !== currentNoRepeat.value;
 
   const next: ServerSettings = {
+    timeZone:
+      patch.timeZone === undefined
+        ? current.timeZone
+        : isValidTimeZone(patch.timeZone)
+          ? patch.timeZone
+          : '',
+    systemTimeZone: SYSTEM_TIME_ZONE,
     noRepeat: nextNoRepeat,
     rescanIntervalMinutes:
       typeof patch.rescanIntervalMinutes === 'number' &&
@@ -220,6 +236,7 @@ export function saveServerSettings(patch: Partial<ServerSettings>): ServerSettin
 
   applyScheduledRescanTimer(next.rescanIntervalMinutes);
 
+  setAirTimeZone(next.timeZone);
   setNoRepeatSetting(nextNoRepeat);
   if (noRepeatChanged) {
     // New cycle orders: re-anchor Track Shuffle stations from now, like a Reshuffle,

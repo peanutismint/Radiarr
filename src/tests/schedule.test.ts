@@ -157,6 +157,7 @@ function makeBaseStation(overrides: Partial<StationRecord> = {}): StationRecord 
     customColor: false,
     thumbnailUrl: null,
     category: 'discography',
+    airSchedule: null,
     seed: 123456,
     epochMs: 1_000_000_000,
     revision: 1,

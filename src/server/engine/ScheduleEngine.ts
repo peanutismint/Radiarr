@@ -9,6 +9,14 @@ import {
   resolveStationTileColor,
 } from '../../shared/stationVisuals.ts';
 import {
+  isOnAir,
+  isOnAirDuring,
+  nextAirChange,
+  nextOnAir,
+  normalizeAirSchedule,
+  type AirSchedule,
+} from '../../shared/airSchedule.ts';
+import {
   CurationMetadataOptions,
   DaypartRule,
   EpgResponse,
@@ -63,6 +71,7 @@ function stripRuleMetaForComparison(
   | 'crossfadeSeconds'
   | 'thumbnailUrl'
   | 'customColor'
+  | 'airSchedule'
 > {
   const {
     smartUpdate: _s,
@@ -71,6 +80,7 @@ function stripRuleMetaForComparison(
     crossfadeSeconds: _cs,
     thumbnailUrl: _th,
     customColor: _cc,
+    airSchedule: _as,
     ...rest
   } = rules;
   return rest;
@@ -137,11 +147,24 @@ function rowToStation(row: StationRow): StationRecord {
     customColor,
     thumbnailUrl,
     category,
+    airSchedule: normalizeAirSchedule(rules.airSchedule),
     seed: Number(row.seed),
     epochMs: Number(row.epoch_ms),
     revision: Number(row.revision),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
+  };
+}
+
+function withStats(station: StationRecord, nowMs: number): StationWithStats {
+  const matching = getMatchingTracksFromDb(station.rules);
+  const onAir = isOnAir(station.airSchedule, nowMs);
+  return {
+    ...station,
+    matchingTrackCount: matching.length,
+    matchingDurationMs: matching.reduce((acc, t) => acc + t.durationMs, 0),
+    onAir,
+    nextOnAir: onAir ? null : nextOnAir(station.airSchedule, nowMs),
   };
 }
 
@@ -237,21 +260,25 @@ class ScheduleEngine {
     }
   }
 
-  public listStations(): StationWithStats[] {
+  public listStations(nowMs = Date.now()): StationWithStats[] {
     const rows = db
       .prepare(`SELECT * FROM stations ORDER BY channel_number ASC`)
       .all() as unknown as StationRow[];
 
-    return rows.map((r) => {
-      const station = rowToStation(r);
-      const matching = getMatchingTracksFromDb(station.rules);
-      const matchingDurationMs = matching.reduce((acc, t) => acc + t.durationMs, 0);
-      return {
-        ...station,
-        matchingTrackCount: matching.length,
-        matchingDurationMs,
-      };
-    });
+    return rows.map((r) => withStats(rowToStation(r), nowMs));
+  }
+
+  /**
+   * The stations you can tune to right now: switched on, and inside their "On air" schedule.
+   * `keepStationId` (the station someone is listening to) stays in the list after its slot ends,
+   * so it plays on until they change station.
+   */
+  public listOnAirStations(
+    options: { nowMs?: number; keepStationId?: string | null } = {}
+  ): StationWithStats[] {
+    return this.listStations(options.nowMs).filter(
+      (s) => s.enabled && (s.onAir || s.id === options.keepStationId)
+    );
   }
 
   public getStationById(stationId: string): StationWithStats | null {
@@ -260,14 +287,7 @@ class ScheduleEngine {
       .get(stationId) as StationRow | undefined;
 
     if (!row) return null;
-    const station = rowToStation(row);
-    const matching = getMatchingTracksFromDb(station.rules);
-    const matchingDurationMs = matching.reduce((acc, t) => acc + t.durationMs, 0);
-    return {
-      ...station,
-      matchingTrackCount: matching.length,
-      matchingDurationMs,
-    };
+    return withStats(rowToStation(row), Date.now());
   }
 
   public createStation(input: {
@@ -283,6 +303,7 @@ class ScheduleEngine {
     tileColor?: string;
     customColor?: boolean;
     thumbnailUrl?: string | null;
+    airSchedule?: AirSchedule | null;
   }): StationWithStats {
     const now = Date.now();
     const id = `st-${crypto.randomBytes(5).toString('hex')}`;
@@ -368,6 +389,11 @@ class ScheduleEngine {
       customColor,
       thumbnailUrl,
     };
+    const airSchedule = normalizeAirSchedule(
+      input.airSchedule !== undefined ? input.airSchedule : input.rules?.airSchedule
+    );
+    if (airSchedule) finalRules.airSchedule = airSchedule;
+    else delete finalRules.airSchedule;
 
     const tileColor = resolveStationTileColor(
       input.playMode,
@@ -431,6 +457,7 @@ class ScheduleEngine {
       tileColor: existing.tileColor,
       customColor: existing.customColor,
       thumbnailUrl: existing.thumbnailUrl,
+      airSchedule: existing.airSchedule,
     });
   }
 
@@ -497,6 +524,7 @@ class ScheduleEngine {
       tileColor?: string;
       customColor?: boolean;
       thumbnailUrl?: string | null;
+      airSchedule?: AirSchedule | null;
     },
     nowMs = Date.now()
   ): StationWithStats | null {
@@ -559,6 +587,16 @@ class ScheduleEngine {
       customColor: nextCustomColor,
       thumbnailUrl: nextThumbnailUrl,
     };
+    // Changing when a station is on doesn't touch what it plays (no new running order).
+    // Apps that don't know about schedules leave it out, which keeps it as it is.
+    const nextAirSchedule =
+      patch.airSchedule !== undefined
+        ? normalizeAirSchedule(patch.airSchedule)
+        : patch.rules?.airSchedule !== undefined
+          ? normalizeAirSchedule(patch.rules.airSchedule)
+          : existing.airSchedule;
+    if (nextAirSchedule) nextRules.airSchedule = nextAirSchedule;
+    else delete nextRules.airSchedule;
 
     const nextTileColor = resolveStationTileColor(
       nextPlayMode,
@@ -1499,7 +1537,13 @@ class ScheduleEngine {
   public getEpgWindow(
     fromMs?: number,
     toMs?: number,
-    serverTimeMs = Date.now()
+    serverTimeMs = Date.now(),
+    options: {
+      /** Keep this station listed after its slot ends (someone is listening to it). */
+      keepStationId?: string | null;
+      /** For exported guides: every station on at any point in the window, trimmed to its slots. */
+      wholeWindow?: boolean;
+    } = {}
   ): EpgResponse {
     const effectiveFrom =
       typeof fromMs === 'number' && Number.isFinite(fromMs)
@@ -1510,7 +1554,11 @@ class ScheduleEngine {
         ? toMs
         : serverTimeMs + 90 * 60 * 1000;
 
-    const enabledStations = this.listStations().filter((s) => s.enabled);
+    const enabledStations = options.wholeWindow
+      ? this.listStations(serverTimeMs).filter(
+          (s) => s.enabled && isOnAirDuring(s.airSchedule, serverTimeMs, effectiveTo)
+        )
+      : this.listOnAirStations({ nowMs: serverTimeMs, keepStationId: options.keepStationId });
 
     const stationSchedules: EpgStationSchedule[] = enabledStations.map((station) => {
       const matchingTracks = getMatchingTracksFromDb(station.rules);
@@ -1522,12 +1570,15 @@ class ScheduleEngine {
         };
       }
 
-      const slots = resolveStationWindow(
+      let slots = resolveStationWindow(
         station,
         matchingTracks,
         effectiveFrom,
         effectiveTo
       );
+      if (options.wholeWindow && station.airSchedule) {
+        slots = slots.filter((slot) => isOnAir(station.airSchedule, slot.startMs));
+      }
       return {
         station,
         empty: slots.length === 0,
@@ -1540,11 +1591,20 @@ class ScheduleEngine {
       fromMs: effectiveFrom,
       toMs: effectiveTo,
       stations: stationSchedules,
+      nextAirChangeMs: options.wholeWindow
+        ? null
+        : nextAirChange(
+            this.listStations(serverTimeMs)
+              .filter((s) => s.enabled && s.airSchedule)
+              .map((s) => s.airSchedule!),
+            serverTimeMs,
+            effectiveTo
+          ),
     };
   }
 
   public warmLookaheadTranscodes(activeStationId?: string, referenceTimeMs = Date.now()): void {
-    const enabled = this.listStations().filter((s) => s.enabled);
+    const enabled = this.listOnAirStations({ keepStationId: activeStationId });
     if (enabled.length === 0) return;
 
     let targetStations = enabled;

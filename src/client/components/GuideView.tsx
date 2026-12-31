@@ -365,7 +365,7 @@ export function GuideView({
       <div className="relative z-10 isolate rounded-b-xl sm:rounded-b-2xl border-b border-x border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm overflow-hidden">
         {stations.length === 0 ? (
           <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-            No enabled stations found.
+            No stations are on the air right now.
           </div>
         ) : (
           <div className="flex">
